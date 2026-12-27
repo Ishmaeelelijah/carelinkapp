@@ -10,12 +10,12 @@ const statusColors = {
   Declined: { border: '#EF4444', background: '#FDDADA', text: '#EF4444' },
 };
 
-export type Member = { name: string; role: string; status: keyof typeof statusColors; phone?: string; age?: string; gender?: string };
+export type Member = { name: string; role: string; status: keyof typeof statusColors; relationship?: string; phone?: string; age?: string; gender?: string };
 
 export const sampleMembers: Member[] = [
-  { name: 'Alex Collins', role: 'Family Member', status: 'Invitation Sent' },
-  { name: 'Diana Moss', role: 'Caregiver - Primary', status: 'Accepted' },
-  { name: 'Mike Ross', role: 'Family Member', status: 'Declined' },
+  { name: 'Alex Collins', role: 'Family', status: 'Invitation Sent' },
+  { name: 'Diana Moss', role: 'Primary caregiver', status: 'Accepted' },
+  { name: 'Mike Ross', role: 'Family', status: 'Declined' },
 ];
 
 type Props = { members: Member[]; onBack: () => void; onAdd: () => void; onContinue: () => void };

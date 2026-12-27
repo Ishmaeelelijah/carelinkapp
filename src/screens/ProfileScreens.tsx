@@ -56,7 +56,7 @@ export function MemberDetails({ people, member, onBack, onEdit, onRemove }: {
   people: People; member?: Member; onBack: () => void; onEdit: () => void; onRemove: () => void;
 }) {
   const details: [string, string | undefined][] = member
-    ? [['Role', member.role], ['Invitation', member.status], ['Phone', member.phone], ['Age', member.age], ['Gender', member.gender]]
+    ? [['Role', member.role], ['Invitation', member.status], ['Relationship', member.relationship], ['Phone', member.phone], ['Age', member.age], ['Gender', member.gender]]
     : Object.entries(people.recipient).filter(([key]) => key !== 'photo' && key !== 'Full name');
   const remove = () =>
     Alert.alert(`Remove ${member!.name}?`, 'They will no longer be in the care circle.', [

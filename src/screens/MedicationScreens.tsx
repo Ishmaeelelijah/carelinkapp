@@ -13,8 +13,8 @@ export const sampleMeds: Med[] = [
   { name: 'Amlodipine', dose: '5mg', time: '20:00', note: 'in the evening', color: pillColors[3] },
 ];
 
-export function Medications({ meds, onBack, onAdd, onRemind }: {
-  meds: Med[]; onBack: () => void; onAdd: () => void; onRemind: () => void;
+export function Medications({ meds, onBack, onAdd, onRemind, onTaken }: {
+  onTaken?: (index: number) => void; meds: Med[]; onBack: () => void; onAdd: () => void; onRemind: () => void;
 }) {
   const [open, setOpen] = useState<Med>();
   return (
@@ -36,6 +36,11 @@ export function Medications({ meds, onBack, onAdd, onRemind }: {
               <Text style={s.name}>{open.name}</Text>
               <Text style={s.detail}>{open.dose} per tablet</Text>
               <Text style={[s.detail, s.instruction]}>Take 1 tablet at {open.time}, {open.note}.</Text>
+              {onTaken && !open.taken && (
+                <View style={{ alignSelf: 'stretch' }}>
+                  <Button label="Mark as taken" onPress={() => { onTaken(meds.indexOf(open)); setOpen(undefined); }} />
+                </View>
+              )}
               <View style={{ alignSelf: 'stretch' }}><Button label="Close" onPress={() => setOpen(undefined)} /></View>
             </View>
           )}

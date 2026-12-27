@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { colors, fonts } from '../theme';
+import { invitable } from '../roles';
 import Screen from '../components/Screen';
 import { Field, Header, PhotoPicker, Select } from '../components/Form';
 import type { Member } from './MembersScreen';
@@ -15,9 +16,11 @@ export default function AddMemberScreen({ onBack, onSave }: Props) {
   const [gender, setGender] = useState<string[]>([]);
   const [relationship, setRelationship] = useState<string[]>([]);
 
+  const [role, setRole] = useState<string[]>([]);
+
   const save = () => {
-    if (!name.trim() || !phone.trim()) return Alert.alert('Enter a name and phone number');
-    onSave({ name: name.trim(), role: relationship[0] ?? 'Family Member', status: 'Invitation Sent', phone: `+27 ${phone.trim()}`, age, gender: gender[0] });
+    if (!name.trim() || !phone.trim() || !role.length) return Alert.alert('Enter a name, phone number and role');
+    onSave({ name: name.trim(), role: role[0], relationship: relationship[0], status: 'Invitation Sent', phone: `+27 ${phone.trim()}`, age, gender: gender[0] });
   };
 
   return (
@@ -39,7 +42,8 @@ export default function AddMemberScreen({ onBack, onSave }: Props) {
       </View>
       <Field placeholder="Age" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
       <Select label="Gender" options={['Female', 'Male', 'Other', 'Prefer not to say']} value={gender} onChange={setGender} />
-      <Select label="Relationship" options={['Family Member', 'Caregiver - Primary', 'Caregiver']} value={relationship} onChange={setRelationship} />
+      <Select label="Relationship" options={['Daughter', 'Son', 'Partner', 'Relative', 'Friend', 'Nurse', 'Carer']} value={relationship} onChange={setRelationship} />
+      <Select label="Role: what they can do" options={invitable} value={role} onChange={setRole} />
     </Screen>
   );
 }

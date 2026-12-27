@@ -1,6 +1,7 @@
 # CareLink status
 
 ## Done
+- Roles demo: role on invite, Your role screen, role-based access, view switcher
 - Language choice (English, Afrikaans, isiZulu, isiXhosa) on main menus and buttons; unread count on the bell
 - Screen titles: uppercase, 18px, bold
 - Fuller editable profiles, care member details, Add Care Member button on Profile
@@ -20,6 +21,7 @@
 - Notification tabs filter; "Mark as read" works
 
 ## Still to do
+- Enforce roles in the database; remove the demo switcher before release
 - Translate remaining screen text and have native speakers check it
 - Roles: decide where caregivers reach the hold-to-send SOS screen
 - Install: `npx expo install @expo/vector-icons`

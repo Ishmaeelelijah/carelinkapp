@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } 
 import MapView, { Marker } from 'react-native-maps';
 import { colors, fonts } from '../theme';
 import { Avatar, Button, Chips, Heading, Page, Row, photos } from '../components/Kit';
+import { summary } from '../roles';
 import { Field } from '../components/Form';
 import { languages, useLanguage } from '../i18n';
 
@@ -95,10 +96,15 @@ export function InviteCode({ onBack, onNext }: Back & { onNext: () => void }) {
   );
 }
 
-export function InviteJoin({ onBack, onAccept, onDecline }: Back & { onAccept: () => void; onDecline: () => void }) {
+export function InviteJoin({ role, onBack, onAccept, onDecline }: Back & { role: string; onAccept: () => void; onDecline: () => void }) {
   return (
     <Page title="Your Invite" onBack={onBack} button="Accept Invite" onPress={onAccept}>
       <Text style={s.note}>Alex Collins invited you to care for Leslie.</Text>
+      <View style={s.panel}>
+        <Text style={s.large}>Your role: {role}</Text>
+        {summary[role]?.can.map((line) => <Text key={line} style={s.text}>✓ {line}</Text>)}
+        {summary[role]?.cannot.map((line) => <Text key={line} style={[s.text, { color: colors.muted }]}>✕ {line}</Text>)}
+      </View>
       <Row left={<Avatar name="Leslie" photo={photos.leslie} />} title="Leslie Alexander" sub="Care recipient" />
       <Row left={<Avatar name="Alex" photo={photos.alex} />} title="Alex Collins" sub="Family member" />
       <Row left={<Avatar name="Diana Moss" />} title="Diana Moss" sub="Primary caregiver" />

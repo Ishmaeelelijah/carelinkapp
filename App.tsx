@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, BackHandler, View } from 'react-native';
+import { Alert, BackHandler, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   useFonts,
@@ -36,6 +36,7 @@ import {
 } from './src/screens/MoreScreens';
 import { EditProfile, MemberDetails, People, Profile, Who, samplePeople } from './src/screens/ProfileScreens';
 import { LanguageProvider } from './src/i18n';
+import { Role, canEditAppointments, canMarkTaken, canOpen, roles } from './src/roles';
 import EventAddedScreen from './src/screens/EventAddedScreen';
 import MembersScreen, { Member, sampleMembers } from './src/screens/MembersScreen';
 
@@ -64,7 +65,19 @@ export default function App() {
   // One entry per unread notification
   const [unread, setUnread] = useState(['Alex Collins', 'Leslie Collins']);
   const screen = history[history.length - 1];
-  const go = (route: Route) => setHistory((h) => [...h, route]);
+  // The signed-in person's role. Demo only until there are real accounts.
+  const [role, setRole] = useState<Role>('Admin');
+  const denied = () => Alert.alert('Not available', `The ${role} role cannot do this.`);
+  const go = (route: Route) => (canOpen(role, route) ? setHistory((h) => [...h, route]) : denied());
+  const asEditor = (action: () => void) => (canEditAppointments(role) ? action() : denied());
+  const viewAs = (next: Role) => {
+    setRole(next);
+    setHistory([next === 'Care recipient' ? 'careHome' : 'home']);
+  };
+  const chooseRole = () => {
+    const next = roles[(roles.indexOf(role) + 1) % roles.length];
+    viewAs(next);
+  };
   const back = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
 
   // Clears the history so Back doesn't return to sign up
@@ -124,7 +137,11 @@ export default function App() {
       {screen === 'setup' && (
         <SetupScreen
           onBack={back}
-          onContinue={(option) => go(option === 0 ? 'profile' : option === 1 ? 'inviteCode' : 'careHome')}
+          onContinue={(option) => {
+            if (option === 2) return viewAs('Care recipient');
+            setRole('Admin');
+            setHistory((h) => [...h, option === 0 ? 'profile' : 'inviteCode']);
+          }}
         />
       )}
       {screen === 'profile' && <ProfileScreen onBack={back} onContinue={() => go('addMember')} />}
@@ -217,7 +234,7 @@ export default function App() {
             label: 'Delete Event',
             color: '#EF4444',
             onPress: () =>
-              Alert.alert('Delete this event?', 'This cannot be undone.', [
+              !canEditAppointments(role) ? denied() : Alert.alert('Delete this event?', 'This cannot be undone.', [
                 { text: 'Keep it', style: 'cancel' },
                 {
                   text: 'Delete',
@@ -252,7 +269,7 @@ export default function App() {
             go('details');
           }}
           onCancel={(id, reason) =>
-            setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: 'Cancelled', reason } : b)))
+            asEditor(() => setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: 'Cancelled', reason } : b))))
           }
           onRebook={(details) => {
             setAppointment({ ...details, date: undefined, time: '' });
@@ -274,7 +291,8 @@ export default function App() {
         />
       )}
       {screen === 'medications' && (
-        <Medications meds={meds} onBack={back} onAdd={() => go('addMed')} onRemind={() => go('reminder')} />
+        <Medications meds={meds}
+          onTaken={canMarkTaken(role) ? (i) => setMeds((l) => l.map((m, n) => (n === i ? { ...m, taken: true } : m))) : undefined} onBack={back} onAdd={() => go('addMed')} onRemind={() => go('reminder')} />
       )}
       {screen === 'addMed' && <AddMedication onBack={back} onSave={(med) => { setMeds((l) => [...l, med]); back(); }} />}
       {screen === 'addNote' && <AddNote onBack={back} />}
@@ -292,7 +310,7 @@ export default function App() {
       {screen === 'member' && (
         <MemberDetails people={people} member={members[memberIndex]} onBack={back}
           onEdit={() => { setEditing('recipient'); go('editProfile'); }}
-          onRemove={() => { back(); setMembers((l) => l.filter((_, i) => i !== memberIndex)); }} />
+          onRemove={() => { if (role !== 'Admin') return denied(); back(); setMembers((l) => l.filter((_, i) => i !== memberIndex)); }} />
       )}
       {screen === 'forgot' && <Forgot onBack={back} onSent={() => go('resetCode')} />}
       {screen === 'careHome' && <CareHome onBack={back} onHelp={() => go('sosChoice')} />}
@@ -300,7 +318,8 @@ export default function App() {
       {screen === 'sosHold' && <SosHold onBack={back} onSent={() => go('alert')} />}
       {screen === 'alert' && <EmergencyAlert onBack={back} />}
       {screen === 'inviteCode' && <InviteCode onBack={back} onNext={() => go('inviteJoin')} />}
-      {screen === 'inviteJoin' && <InviteJoin onBack={back} onAccept={goHome} onDecline={() => setHistory(['onboarding'])} />}
+      {screen === 'inviteJoin' && <InviteJoin role={members[members.length - 1]?.role ?? 'Caregiver'} onBack={back}
+        onAccept={() => viewAs((members[members.length - 1]?.role ?? 'Caregiver') as Role)} onDecline={() => setHistory(['onboarding'])} />}
       {screen === 'chatList' && <ChatList onBack={back} onOpen={() => go('chat')} />}
       {screen === 'chat' && <Chat onBack={back} />}
       {screen === 'settings' && <Settings onBack={back} />}
@@ -314,6 +333,13 @@ export default function App() {
       {screen === 'resetCode' && <ResetCode onBack={back} onNext={() => go('newPass')} />}
       {screen === 'newPass' && <NewPassword onBack={back} onDone={() => setHistory(['onboarding', 'login'])} />}
       </View>
+      {/* Demo switcher: tap to preview the next role */}
+      {!['onboarding', 'login', 'signup'].includes(screen) && (
+        <Text onPress={chooseRole} accessibilityRole="button"
+          style={{ textAlign: 'center', paddingVertical: 6, backgroundColor: '#FEEBCD', color: '#7C4A03', fontSize: 12 }}>
+          Demo view: {role} · tap to switch
+        </Text>
+      )}
       {tab && <NavBar active={tab} onSelect={selectTab} />}
     </SafeAreaProvider>
     </LanguageProvider>
