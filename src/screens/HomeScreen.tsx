@@ -1,11 +1,13 @@
+import { usePeople } from '../people';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../i18n';
+import { Avatar } from '../components/Kit';
 import { colors, fonts } from '../theme';
 
-type Props = { unread: number; onNotifications: () => void; onAction: (what: string) => void };
+type Props = { name: string; unread: number; onNotifications: () => void; onAction: (what: string) => void };
 
 const actions = [
   { label: 'Tasks', icon: require('../../assets/tasks.png') },
@@ -26,7 +28,8 @@ const recent = [
   { time: '09:30 AM - 10:00 AM', type: 'Medical Care', name: 'Morning Walk', by: 'Assisted by Alex Collins', icon: family, ...done },
 ];
 
-export default function HomeScreen({ unread, onNotifications, onAction }: Props) {
+export default function HomeScreen({ name, unread, onNotifications, onAction }: Props) {
+  const who = usePeople();
   const insets = useSafeAreaInsets();
   const { language, t } = useLanguage();
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -63,7 +66,7 @@ export default function HomeScreen({ unread, onNotifications, onAction }: Props)
           <Image source={item.icon as ImageSource} style={styles.avatar} />
           <View style={styles.flex}>
             <Text style={styles.text}>{item.name}</Text>
-            <Text style={styles.muted}>{item.by}</Text>
+            <Text style={styles.muted}>{item.by.replace('Alex Collins', who.myName)}</Text>
           </View>
           <Text style={[styles.pill, { color: item.color, borderColor: item.color, backgroundColor: item.tint }]}>
             {item.status}
@@ -79,7 +82,9 @@ export default function HomeScreen({ unread, onNotifications, onAction }: Props)
       contentContainerStyle={{ padding: 16, paddingTop: Math.max(71, insets.top + 12), paddingBottom: 100 }}
     >
       <View style={styles.between}>
-        <Image source={require('../../assets/user.png')} style={styles.user} />
+        <Pressable onPress={() => onAction('My profile')} accessibilityLabel="Edit my profile">
+          <Avatar name={who.myName} photo={who.myPhoto} size={50} />
+        </Pressable>
         <View style={styles.row}>
           <Pressable style={[styles.row, styles.language]} onPress={() => onAction('Language choice')}>
             <Image source={require('../../assets/flag-round.png')} style={styles.flag} />
@@ -103,8 +108,8 @@ export default function HomeScreen({ unread, onNotifications, onAction }: Props)
       <Pressable onPress={() => onAction('Calendar')} hitSlop={8}>
         <Text style={[styles.muted, { color: colors.blue, marginTop: 12 }]}>{date}</Text>
       </Pressable>
-      <Text style={styles.hello}>{t('Hi')} Alex Collins</Text>
-      <Text style={styles.muted}>Here’s how Leslie is doing</Text>
+      <Text style={styles.hello}>{t('Hi')} {name}</Text>
+      <Text style={styles.muted}>Here’s how {who.first} is doing</Text>
 
       <View style={styles.hero}>
         <View style={[styles.row, styles.live]}>
@@ -112,15 +117,14 @@ export default function HomeScreen({ unread, onNotifications, onAction }: Props)
           <Text style={[styles.small, { color: '#22C55E' }]}>Live Status - Stable Today</Text>
         </View>
         <View style={[styles.row, { marginTop: 16, alignItems: 'flex-start' }]}>
-          <Image source={require('../../assets/recipient.png')} style={styles.recipient} />
+          <Avatar name={who.name} photo={who.photo} size={65} />
           <View style={styles.flex}>
-            <Text style={styles.recipientName}>Leslie Alexander</Text>
-            <Text style={styles.white}>78 Years Old - Primary Care Recipient</Text>
+            <Text style={styles.recipientName}>{who.name}</Text>
+            <Text style={styles.white}>{who.recipient.Age ? `${who.recipient.Age} Years Old - ` : ''}Primary Care Recipient</Text>
             <View style={styles.tags}>
-              {['Diabetes', 'Hypertension', 'Dementia'].map((tag) => (
+              {who.recipient['Medical conditions'].split(', ').filter(Boolean).slice(0, 3).map((tag) => (
                 <Text key={tag} style={styles.tag}>{tag}</Text>
               ))}
-              <Text style={styles.white}>+2</Text>
             </View>
           </View>
         </View>

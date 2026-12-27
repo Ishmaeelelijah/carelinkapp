@@ -1,8 +1,10 @@
+import { usePeople } from '../people';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
+import { Avatar } from '../components/Kit';
 import TopBar from '../components/TopBar';
 
 const tabs = ['All', 'Images', 'Medication', 'Appointments', 'Task'];
@@ -14,6 +16,7 @@ const items = [
 type Props = { unread: string[]; onRead: (name: string) => void; onBack: () => void; onAdd: () => void };
 
 export default function NotificationsScreen({ unread, onRead, onBack, onAdd }: Props) {
+  const who = usePeople();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState('All');
   const shown = items.filter((i) => tab === 'All' || i.tab === tab);
@@ -34,13 +37,15 @@ export default function NotificationsScreen({ unread, onRead, onBack, onAdd }: P
           const isNew = unread.includes(item.name);
           return (
             <View key={item.name} style={[styles.card, isNew && styles.unread]}>
-              <Image source={require('../../assets/user.png')} style={styles.avatar} />
+              <View style={{ marginTop: 6 }}>
+                <Avatar name={item.name === 'Leslie Collins' ? who.name : who.myName} photo={item.name === 'Leslie Collins' ? who.photo : who.myPhoto} size={40} />
+              </View>
               <View style={{ flex: 1 }}>
                 <View style={styles.between}>
-                  <Text style={styles.name}>{item.name}</Text>
+                  <Text style={styles.name}>{item.name === 'Leslie Collins' ? who.name : who.myName}</Text>
                   <Text style={styles.muted}>{item.time}</Text>
                 </View>
-                <Text style={[styles.muted, { maxWidth: 190 }]}>{item.message}</Text>
+                <Text style={[styles.muted, { maxWidth: 190 }]}>{item.message.replace('Alex Collins', who.myName).replace('Leslie Collins', who.name)}</Text>
                 {item.tab === 'Medication' ? (
                   <View style={styles.medication}>
                     <Image source={require('../../assets/pill.svg')} style={styles.pill} />

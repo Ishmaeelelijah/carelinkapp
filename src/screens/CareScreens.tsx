@@ -1,3 +1,4 @@
+import { usePeople } from '../people';
 import { useState } from 'react';
 import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -7,38 +8,42 @@ import { Field } from '../components/Form';
 
 type Back = { onBack: () => void };
 
-export function AddNote({ onBack }: Back) {
+export function AddNote({ onBack, onSave }: Back & { onSave: (note: { text: string; mood: string }) => void }) {
+  const who = usePeople();
   const [mood, setMood] = useState('Good');
   const [note, setNote] = useState('');
   const save = () => {
     if (!note.trim()) return Alert.alert('Write a note first');
-    Alert.alert('Note saved');
-    onBack();
+    onSave({ text: note.trim(), mood });
   };
   return (
     <Page title="Add Note" onBack={onBack} button="Save Note" onPress={save}>
-      <Row left={<Avatar name="Leslie" photo={photos.leslie} />} title="A note about Leslie" sub="Shared with the care circle" />
+      <Row left={<Avatar name={who.name} photo={who.photo} />} title={`A note about ${who.first}`} sub="Shared with the care circle" />
       <Chips options={['Good', 'Okay', 'Unwell']} value={mood} onChange={setMood} />
       <Field placeholder="Start writing…" value={note} onChangeText={setNote} multiline textAlignVertical="top" style={{ height: 260, paddingTop: 14 }} />
     </Page>
   );
 }
 
-export function AddTask({ onBack, onSave }: Back & { onSave: (task: { title: string; sub: string; done: boolean }) => void }) {
+export function AddTask({ onBack, onSave }: Back & { onSave: (task: { title: string; sub: string; done: boolean; date: string }) => void }) {
+  const people = usePeople();
   const [task, setTask] = useState('');
   const [who, setWho] = useState('Diana Moss');
   const [when, setWhen] = useState('Today');
   const [time, setTime] = useState('');
   const save = () => {
     if (!task.trim()) return Alert.alert('Name the task');
-    onSave({ title: task.trim(), sub: `${when} ${time} · ${who}`, done: false });
+    const day = new Date();
+    if (when === 'Tomorrow') day.setDate(day.getDate() + 1);
+    const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    onSave({ title: task.trim(), sub: `${time} · ${who}`, done: false, date });
   };
   return (
     <Page title="Add Task" onBack={onBack} button="Save Task" onPress={save}>
       <Field placeholder="Task, e.g. Morning walk" value={task} onChangeText={setTask} />
       <Heading>Assign to</Heading>
-      {['Diana Moss', 'Alex Collins'].map((name) => (
-        <Row key={name} left={<Avatar name={name} photo={name === 'Alex Collins' ? photos.alex : undefined} />}
+      {['Diana Moss', people.myName].map((name) => (
+        <Row key={name} left={<Avatar name={name} photo={name === people.myName ? people.myPhoto : undefined} />}
           title={name} sub={name === who ? 'Selected' : 'Tap to assign'} tag={name === who ? '✓' : undefined} onPress={() => setWho(name)} />
       ))}
       <Heading>When</Heading>
@@ -77,11 +82,12 @@ export function VisitSummary({ onBack }: Back) {
 }
 
 export function Recap({ onBack }: Back) {
+  const who = usePeople();
   return (
     <Page title="Daily Recap" onBack={onBack}>
       <View style={s.hero}>
-        <Image source={photos.leslie} style={{ width: 70, height: 70 }} />
-        <Text style={s.heroText}>Leslie had a steady morning</Text>
+        <Avatar name={who.name} photo={who.photo} size={70} />
+        <Text style={s.heroText}>{who.first} had a steady morning</Text>
       </View>
       <Tiles items={[['2/3', 'Doses so far'], ['30 min', 'Walk']]} />
       <Heading>Timeline</Heading>

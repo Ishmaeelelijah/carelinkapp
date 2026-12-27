@@ -1,8 +1,9 @@
+import { usePeople } from '../people';
 import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { colors, fonts } from '../theme';
-import { Avatar, Button, Chips, Heading, Page, Row, photos } from '../components/Kit';
+import { Avatar, Button, Chips, Heading, Page, Row } from '../components/Kit';
 import { summary } from '../roles';
 import { Field } from '../components/Form';
 import { languages, useLanguage } from '../i18n';
@@ -25,28 +26,30 @@ const Big = ({ label, onPress, color = colors.blue, text = colors.onBlue, height
 );
 
 export function CareHome({ onBack, onHelp }: Back & { onHelp: () => void }) {
+  const who = usePeople();
   const [taken, setTaken] = useState(false);
   return (
     <Page title="My Day" onBack={onBack}>
-      <Row left={<Avatar name="Leslie" photo={photos.leslie} size={64} />} title="Hi Leslie" sub={new Date().toDateString()} />
+      <Row left={<Avatar name={who.name} photo={who.photo} size={64} />} title={`Hi ${who.first}`} sub={new Date().toDateString()} />
       <View style={s.panel}>
         <Text style={s.bigText}>Your medicine</Text>
         <Text style={s.large}>Metformin 500mg at 18:00, with supper</Text>
         <Big label={taken ? 'Taken ✓' : 'I took it'} color="#0F766E" height={64} onPress={() => setTaken(true)} />
       </View>
-      <Big label="Call Alex" onPress={() => noNumber('Alex')} />
+      <Big label={`Call ${who.myFirst}`} onPress={() => noNumber(who.myFirst)} />
       <Big label="I need help" color={RED} height={150} onPress={onHelp} />
     </Page>
   );
 }
 
 export function SosChoice({ onBack }: Back) {
+  const who = usePeople();
   return (
     <Page title="Emergency SOS" onBack={onBack}>
-      <Text style={s.large}>Leslie, what do you need?</Text>
+      <Text style={s.large}>{who.first}, what do you need?</Text>
       <Big label="Call an ambulance" color={RED} onPress={callEmergency} />
       <Big label="I have fallen" color="#FDE2C0" text={colors.text} onPress={demo} />
-      <Big label="Call Alex" onPress={() => noNumber('Alex')} />
+      <Big label={`Call ${who.myFirst}`} onPress={() => noNumber(who.myFirst)} />
       <Big label="I am lost" color="#DDE8FC" text={colors.text} onPress={demo} />
       <Big label="I am okay, go back" color={colors.background} text={colors.text} height={64} onPress={onBack} />
     </Page>
@@ -54,6 +57,7 @@ export function SosChoice({ onBack }: Back) {
 }
 
 export function SosHold({ onBack, onSent }: Back & { onSent: () => void }) {
+  const who = usePeople();
   return (
     <Page title="Emergency SOS" onBack={onBack}>
       <Text style={s.note}>Demo: nobody is alerted yet. Hold for 3 seconds to preview the alert.</Text>
@@ -62,7 +66,7 @@ export function SosHold({ onBack, onSent }: Back & { onSent: () => void }) {
         <Text style={s.sosText}>SOS</Text>
       </Pressable>
       <Heading>Care circle</Heading>
-      <Row left={<Avatar name="Alex Collins" photo={photos.alex} />} title="Alex Collins" sub="Family member" tag="Call" onPress={() => noNumber('Alex')} />
+      <Row left={<Avatar name={who.myName} photo={who.myPhoto} />} title={who.myName} sub="Family member" tag="Call" onPress={() => noNumber('Alex')} />
       <Row left={<Avatar name="Diana Moss" />} title="Diana Moss" sub="Primary caregiver" tag="Call" onPress={() => noNumber('Diana')} />
       <Button label="Call emergency services (112)" onPress={callEmergency} />
     </Page>
@@ -70,44 +74,44 @@ export function SosHold({ onBack, onSent }: Back & { onSent: () => void }) {
 }
 
 export function EmergencyAlert({ onBack }: Back) {
+  const who = usePeople();
   const spot = { latitude: -33.9275, longitude: 18.4165 };
   return (
     <Page title="Emergency Alert" onBack={onBack}>
       <View style={s.banner}>
-        <Text style={[s.bigText, { color: colors.onBlue }]}>Example: Leslie asked for help</Text>
+        <Text style={[s.bigText, { color: colors.onBlue }]}>Example: {who.first} asked for help</Text>
       </View>
       <MapView style={s.map} initialRegion={{ ...spot, latitudeDelta: 0.008, longitudeDelta: 0.008 }}>
         <Marker coordinate={spot} title="Demo location" />
       </MapView>
-      <Button label="Call Leslie" onPress={() => noNumber('Leslie')} />
+      <Button label={`Call ${who.first}`} onPress={() => noNumber(who.first)} />
       <Button label="Call emergency services (112)" onPress={callEmergency} />
     </Page>
   );
 }
 
-export function InviteCode({ onBack, onNext }: Back & { onNext: () => void }) {
+export function InviteCode({ onBack, onNext }: Back & { onNext: (code: string) => void }) {
   const [code, setCode] = useState('');
   return (
     <Page title="Join a Circle" onBack={onBack} button="Continue"
-      onPress={() => (code.length === 6 ? onNext() : Alert.alert('Enter the 6-digit code'))}>
-      <Text style={s.note}>Enter the 6-digit code from your invitation.</Text>
-      <TextInput style={s.code} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} accessibilityLabel="Invite code" />
+      onPress={() => (code.length === 8 ? onNext(code) : Alert.alert('Enter the 8-digit code'))}>
+      <Text style={s.note}>Enter the 8-digit code from your invitation.</Text>
+      <TextInput style={s.code} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} accessibilityLabel="Invite code" />
     </Page>
   );
 }
 
-export function InviteJoin({ role, onBack, onAccept, onDecline }: Back & { role: string; onAccept: () => void; onDecline: () => void }) {
+export function InviteJoin({ info, onBack, onAccept, onDecline }: Back & {
+  info: { role: string; recipient: string; inviter: string }; onAccept: () => void; onDecline: () => void;
+}) {
   return (
     <Page title="Your Invite" onBack={onBack} button="Accept Invite" onPress={onAccept}>
-      <Text style={s.note}>Alex Collins invited you to care for Leslie.</Text>
+      <Text style={s.note}>{info.inviter} invited you to care for {info.recipient}.</Text>
       <View style={s.panel}>
-        <Text style={s.large}>Your role: {role}</Text>
-        {summary[role]?.can.map((line) => <Text key={line} style={s.text}>✓ {line}</Text>)}
-        {summary[role]?.cannot.map((line) => <Text key={line} style={[s.text, { color: colors.muted }]}>✕ {line}</Text>)}
+        <Text style={s.large}>Your role: {info.role}</Text>
+        {summary[info.role]?.can.map((line) => <Text key={line} style={s.text}>✓ {line}</Text>)}
+        {summary[info.role]?.cannot.map((line) => <Text key={line} style={[s.text, { color: colors.muted }]}>✕ {line}</Text>)}
       </View>
-      <Row left={<Avatar name="Leslie" photo={photos.leslie} />} title="Leslie Alexander" sub="Care recipient" />
-      <Row left={<Avatar name="Alex" photo={photos.alex} />} title="Alex Collins" sub="Family member" />
-      <Row left={<Avatar name="Diana Moss" />} title="Diana Moss" sub="Primary caregiver" />
       <Pressable onPress={onDecline} hitSlop={12}><Text style={s.link}>Decline</Text></Pressable>
     </Page>
   );
@@ -123,7 +127,7 @@ export function ChatList({ onBack, onOpen }: Back & { onOpen: () => void }) {
 
 export function Chat({ onBack }: Back) {
   const [messages, setMessages] = useState([
-    { text: 'Morning all. Leslie had breakfast.', me: false },
+    { text: 'Morning all. Breakfast is done.', me: false },
     { text: 'Great, did she take her tablets?', me: true },
     { text: 'Yes, both at 09:00.', me: false },
   ]);
@@ -168,11 +172,11 @@ export function Settings({ onBack }: Back) {
   );
 }
 
-export type Task = { title: string; sub: string; done: boolean };
+export type Task = { date?: string; id?: number; title: string; sub: string; done: boolean };
 export const sampleTasks: Task[] = [
   { title: 'Breakfast', sub: '08:30 · Diana', done: true },
   { title: 'Morning walk', sub: '09:30 · Diana', done: true },
-  { title: 'Refill prescription', sub: '15:00 · Alex', done: false },
+  { title: 'Refill prescription', sub: '15:00', done: false },
 ];
 
 export function Tasks({ tasks, onBack, onAdd, onToggle }: Back & { tasks: Task[]; onAdd: () => void; onToggle: (i: number) => void }) {

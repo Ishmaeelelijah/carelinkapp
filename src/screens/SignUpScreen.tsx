@@ -1,23 +1,42 @@
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, TextInputProps, View,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { configured, supabase } from '../lib/supabase';
 import { colors, fonts, screenTitle } from '../theme';
 import SocialButtons from '../components/SocialButtons';
 
-type Props = { onAction: (what: string) => void; onLogIn: () => void };
+type Props = { onAction: (what: string) => void; onLogIn: () => void; onSignedUp: () => void };
 
 const Field = ({ style, ...props }: TextInputProps) => (
   <TextInput style={[styles.input, style]} placeholderTextColor={colors.muted} {...props} />
 );
 
-export default function SignUpScreen({ onAction, onLogIn }: Props) {
+export default function SignUpScreen({ onAction, onLogIn, onSignedUp }: Props) {
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  const [busy, setBusy] = useState(false);
+  const signUp = async () => {
+    if (!configured) return Alert.alert('Supabase is not set up', 'See SUPABASE-SETUP.md');
+    if (!form.name.trim() || !form.email.trim()) return Alert.alert('Enter your name and email');
+    if (form.password.length < 8) return Alert.alert('Use a password of at least 8 characters');
+    setBusy(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: form.email.trim(),
+      password: form.password,
+      options: { data: { full_name: form.name.trim(), phone: form.phone.trim() ? `+27 ${form.phone.trim()}` : '' } },
+    });
+    setBusy(false);
+    if (error) return Alert.alert('Could not sign up', error.message);
+    if (data.session) return onSignedUp();
+    Alert.alert('Check your email', 'Confirm your address, then log in.');
+    onLogIn();
+  };
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -50,8 +69,8 @@ export default function SignUpScreen({ onAction, onLogIn }: Props) {
 
         <Field placeholder="Password" value={form.password} onChangeText={set('password')} secureTextEntry />
 
-        <Pressable accessibilityRole="button" style={styles.button} onPress={() => onAction('Account creation')}>
-          <Text style={styles.buttonText}>Create account</Text>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={signUp} disabled={busy}>
+          <Text style={styles.buttonText}>{busy ? 'Creating…' : 'Create account'}</Text>
         </Pressable>
 
         <SocialButtons onAction={onAction} />

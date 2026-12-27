@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { colors, fonts } from '../theme';
-import { Avatar, Chips, Heading, Page, Row, photos } from '../components/Kit';
+import { Avatar, Chips, Heading, Page, Row } from '../components/Kit';
 import { Field, Select } from '../components/Form';
+import RecipientForm from '../components/RecipientForm';
 import type { Member } from './MembersScreen';
 
 const me = {
@@ -11,7 +12,7 @@ const me = {
   Relationship: '', 'Emergency contact': '', photo: '',
 };
 const recipient = {
-  'Full name': 'Leslie Alexander', Phone: '', Age: '78', Gender: '', Address: '',
+  'Full name': 'Leslie Alexander', Phone: '', Age: '78', Gender: '', Relationship: '', Address: '',
   'Medical conditions': 'Diabetes, Hypertension, Dementia', Allergies: '', 'Mobility level': '',
   'Dietary requirements': '', Doctor: '', 'Emergency contact': '', photo: '',
 };
@@ -23,12 +24,14 @@ const choices: Record<string, string[]> = {
   Gender: ['Female', 'Male', 'Other', 'Prefer not to say'],
   'Mobility level': ['Independent', 'Uses a walking aid', 'Uses a wheelchair', 'Mostly in bed'],
 };
+// Already covered by the setup form
+const inForm = ['Full name', 'Gender', 'Age', 'Relationship', 'Medical conditions', 'Mobility level', 'Dietary requirements'];
 const numeric = ['Phone', 'Age', 'Emergency contact'];
 const long = ['Address', 'Medical conditions', 'Allergies', 'Dietary requirements'];
 
 const Face = ({ people, who, size }: { people: People; who: Who; size?: number }) => (
   <Avatar name={people[who]['Full name']} size={size}
-    photo={people[who].photo ? { uri: people[who].photo } : who === 'me' ? photos.alex : photos.leslie} />
+    photo={people[who].photo ? { uri: people[who].photo } : undefined} />
 );
 
 export function Profile({ people, members, onBack, onEdit, onOpen, onAdd, onSettings, onLogOut }: {
@@ -41,7 +44,7 @@ export function Profile({ people, members, onBack, onEdit, onOpen, onAdd, onSett
       <Heading>Care circle</Heading>
       {/* -1 stands for the person receiving care */}
       <Row left={<Face people={people} who="recipient" />} title={people.recipient['Full name']} sub="Care recipient" onPress={() => onOpen(-1)} />
-      {members.map((m, i) => m.name !== 'Alex Collins' && (
+      {members.map((m, i) => m.name !== people.me['Full name'] && m.name !== 'Alex Collins' && (
         <Row key={i} left={<Avatar name={m.name} />} title={m.name} sub={m.role} onPress={() => onOpen(i)} />
       ))}
       <Row title="Settings" sub="Notifications, language, privacy" onPress={onSettings} />
@@ -96,11 +99,18 @@ export function EditProfile({ people, start, onBack, onSave }: {
   return (
     <Page title="Edit Profile" onBack={onBack} button="Save Changes" onPress={() => onSave(draft)}>
       <Chips options={Object.values(tabs)} value={tabs[who]} onChange={(v) => setWho(v === tabs.me ? 'me' : 'recipient')} />
+      {who === 'recipient' ? (
+        <>
+          <RecipientForm value={draft.recipient} onChange={set} />
+          <Heading>More details (optional)</Heading>
+        </>
+      ) : (
       <Pressable onPress={pick} style={s.head}>
         <Face people={draft} who={who} size={90} />
         <Text style={s.link}>Change photo</Text>
       </Pressable>
-      {Object.entries(draft[who]).filter(([key]) => key !== 'photo').map(([key, value]) => (
+      )}
+      {Object.entries(draft[who]).filter(([key]) => key !== 'photo' && !(who === 'recipient' && inForm.includes(key))).map(([key, value]) => (
         <View key={`${who}-${key}`}>
           <Text style={s.label}>{key}</Text>
           {choices[key] ? (

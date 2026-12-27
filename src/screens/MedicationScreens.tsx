@@ -4,7 +4,7 @@ import { colors, fonts } from '../theme';
 import { Button, Chips, Heading, Page, Pill, Row } from '../components/Kit';
 import { Field } from '../components/Form';
 
-export type Med = { name: string; dose: string; time: string; note: string; color: string; taken?: boolean };
+export type Med = { id?: number; name: string; dose: string; time: string; note: string; color: string; taken?: boolean };
 const pillColors = ['#A9C4F8', '#F8D58A', '#BFE3C8', '#F5A9A3'];
 export const sampleMeds: Med[] = [
   { name: 'Paracetamol', dose: '500mg', time: '09:00', note: 'after breakfast', color: pillColors[0], taken: true },

@@ -10,7 +10,7 @@ const statusColors = {
   Declined: { border: '#EF4444', background: '#FDDADA', text: '#EF4444' },
 };
 
-export type Member = { name: string; role: string; status: keyof typeof statusColors; relationship?: string; phone?: string; age?: string; gender?: string };
+export type Member = { name: string; role: string; status: keyof typeof statusColors; id?: string; code?: string; relationship?: string; phone?: string; age?: string; gender?: string };
 
 export const sampleMembers: Member[] = [
   { name: 'Alex Collins', role: 'Family', status: 'Invitation Sent' },

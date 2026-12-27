@@ -1,6 +1,14 @@
 # CareLink status
 
 ## Done
+- Calendar shows real appointments, tasks and medications (sample walk and call removed)
+- Medications, daily doses, appointments, tasks and notes saved and shared in the circle
+- Care circle, 8-digit invite codes and roles saved in the database
+- Your own photo (or initials) on Home; profile photos saved privately in Supabase
+- Edit Profile uses the same care recipient form as setup
+- Get Started always opens sign up; Log in goes straight home if already signed in
+- Care recipient details are saved and their name shows across the app
+- Real email sign up, log in, log out and saved profile (needs your Supabase project)
 - Roles demo: role on invite, Your role screen, role-based access, view switcher
 - Language choice (English, Afrikaans, isiZulu, isiXhosa) on main menus and buttons; unread count on the bell
 - Screen titles: uppercase, 18px, bold
@@ -21,6 +29,18 @@
 - Notification tabs filter; "Mark as read" works
 
 ## Still to do
+- Run `supabase/daily-care.sql`
+- Home cards, calendar sample entries, reports and recap still show sample data
+- Notes list, documents/uploads, medicine reminder, chat and SOS tables
+- Run `supabase/circle.sql`
+- Test invites with a second account
+- Next: daily care tables (medications, doses, appointments, tasks, notes, documents)
+- Care recipient device pairing
+- Run `supabase/photos.sql`
+- Run `supabase/recipient.sql`
+- Follow SUPABASE-SETUP.md
+- Next: care circle, invites and roles in the database
+- Password reset, phone SMS codes, Apple/Google sign-in, turn email confirmation on
 - Enforce roles in the database; remove the demo switcher before release
 - Translate remaining screen text and have native speakers check it
 - Roles: decide where caregivers reach the hold-to-send SOS screen

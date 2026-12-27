@@ -16,11 +16,14 @@ export function Header({ title, subtitle, onBack }: { title: string; subtitle: s
   );
 }
 
-export function PhotoPicker() {
-  const [uri, setUri] = useState<string>();
+export function PhotoPicker({ value, onChange }: { value?: string; onChange?: (uri: string) => void }) {
+  const [own, setOwn] = useState<string>();
+  const uri = value || own;
   const pick = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: [1, 1] });
-    if (!result.canceled) setUri(result.assets[0].uri);
+    if (result.canceled) return;
+    setOwn(result.assets[0].uri);
+    onChange?.(result.assets[0].uri);
   };
 
   return (

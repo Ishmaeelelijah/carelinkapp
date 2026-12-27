@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, BackHandler, Text, View } from 'react-native';
+import { Alert, BackHandler, Share, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   useFonts,
@@ -37,6 +37,11 @@ import {
 import { EditProfile, MemberDetails, People, Profile, Who, samplePeople } from './src/screens/ProfileScreens';
 import { LanguageProvider } from './src/i18n';
 import { Role, canEditAppointments, canMarkTaken, canOpen, roles } from './src/roles';
+import { supabase } from './src/lib/supabase';
+import { Invite, createInvite, loadCircle, removeMember, useCode } from './src/lib/circle';
+import { loadCare, today } from './src/lib/care';
+import { loadPhoto, savePhoto } from './src/lib/photos';
+import { PeopleProvider } from './src/people';
 import EventAddedScreen from './src/screens/EventAddedScreen';
 import MembersScreen, { Member, sampleMembers } from './src/screens/MembersScreen';
 
@@ -82,13 +87,84 @@ export default function App() {
 
   // Clears the history so Back doesn't return to sign up
   const goHome = () => setHistory(['home']);
-  const addMember = (member: Member) => {
-    setMembers((list) => [...list, member]);
+  const [invite, setInvite] = useState<Invite & { code: string }>();
+  const addMember = async (member: Member) => {
+    try {
+      const code = await createInvite(member.name, member.role);
+      await Share.share({ message: `Join our CareLink circle as ${member.role}. Your invite code is ${code}. It expires in 7 days.` });
+      await loadAccount();
+    } catch (e) {
+      return Alert.alert('Could not invite', (e as Error).message);
+    }
     // Return to the team list if we came from it, otherwise move on to it
     setHistory((h) =>
       h[h.length - 2] === 'members' || h[h.length - 2] === 'profileTab' ? h.slice(0, -1) : [...h.slice(0, -1), 'members'],
     );
   };
+
+  // Copy the signed-in person's details into the app
+  const loadAccount = async () => {
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    if (!user) return false;
+    const { data: profile } = await supabase.from('profiles').select('full_name, phone').eq('id', user.id).maybeSingle();
+    let circle;
+    try {
+      circle = await loadCircle(user.id);
+    } catch (e) {
+      Alert.alert('Could not load your care circle', (e as Error).message);
+      return false;
+    }
+    setRole(circle.role);
+    setMembers(circle.members);
+    // Start from a blank recipient so sample details never show on a real account
+    const blank = Object.fromEntries(Object.keys(samplePeople.recipient).map((k) => [k, ''])) as People['recipient'];
+    const [myPhoto, theirPhoto] = await Promise.all([loadPhoto(user.id, 'me'), loadPhoto(circle.ownerId ?? user.id, 'recipient')]);
+    setPeople((p) => ({ recipient: { ...blank, ...circle.recipient, photo: theirPhoto }, me: { ...p.me, photo: myPhoto, 'Full name': profile?.full_name ?? '', Phone: profile?.phone ?? '', Email: user.email ?? '' } }));
+    return true;
+  };
+  const saveRecipient = async (recipient: People['recipient']) => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const { error } = await supabase.rpc('save_recipient', { details: { ...recipient, photo: '' } });
+    if (error) return Alert.alert('Could not save their details', error.message);
+    const problem = await savePhoto(data.session.user.id, 'recipient', recipient.photo);
+    if (problem) Alert.alert('Could not save their photo', problem);
+  };
+  const signedIn = async () => {
+    await loadAccount();
+    setHistory(['home']);
+  };
+  const logOut = async () => {
+    await supabase.auth.signOut();
+    setMeds(sampleMeds);
+    setBookings(sampleBookings);
+    setTasks(sampleTasks);
+    setPeople(samplePeople);
+    setHistory(['onboarding']);
+  };
+
+  // Fetch the circle's shared care records (only when signed in)
+  const refresh = async () => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    try {
+      const care = await loadCare();
+      setMeds(care.meds);
+      setBookings(care.bookings);
+      setTasks(care.tasks);
+    } catch (e) { Alert.alert('Could not load care records', (e as Error).message); }
+  };
+  // Save a change, report any problem, then reload
+  const save = async (change: () => PromiseLike<{ error: { message: string } | null }>) => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const { error } = await change();
+    if (error) Alert.alert('Could not save', error.message);
+    await refresh();
+  };
+  // Pick up other members' changes whenever Home opens
+  useEffect(() => { if (history[history.length - 1] === 'home') refresh(); }, [history]);
 
   // Android back button goes to the previous screen
   useEffect(() => {
@@ -118,16 +194,21 @@ export default function App() {
   return (
     <LanguageProvider>
     <SafeAreaProvider>
+    <PeopleProvider people={people}>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
       {screen === 'onboarding' && (
-        <OnboardingScreen onGetStarted={() => go('signup')} onLogIn={() => go('login')} />
+        <OnboardingScreen onGetStarted={() => go('signup')} onLogIn={async () => {
+          // Already signed in on this phone: go straight to Home
+          if (await loadAccount()) setHistory(['home']);
+          else go('login');
+        }} />
       )}
-      {screen === 'login' && <LoginScreen onAction={(what) =>
-          what === 'Sign in' ? goHome() : what === 'Password reset' ? go('forgot') : notBuilt(what)
+      {screen === 'login' && <LoginScreen onSignedIn={signedIn} onAction={(what) =>
+          what === 'Password reset' ? go('forgot') : notBuilt(what)
         } onSignUp={() => go('signup')} />}
       {screen === 'signup' && (
-        <SignUpScreen
+        <SignUpScreen onSignedUp={async () => { await loadAccount(); setRole('Admin'); setHistory(['allSet']); }}
           onAction={(what) => (what === 'Account creation' ? go('verify') : notBuilt(what))}
           onLogIn={() => go('login')}
         />
@@ -144,7 +225,12 @@ export default function App() {
           }}
         />
       )}
-      {screen === 'profile' && <ProfileScreen onBack={back} onContinue={() => go('addMember')} />}
+      {screen === 'profile' && <ProfileScreen onBack={back} onContinue={(details) => {
+        const recipient = { ...people.recipient, ...details };
+        setPeople((p) => ({ ...p, recipient }));
+        saveRecipient(recipient);
+        go('addMember');
+      }} />}
       {screen === 'addMember' && <AddMemberScreen onBack={back} onSave={addMember} />}
       {screen === 'members' && (
         <MembersScreen
@@ -155,6 +241,7 @@ export default function App() {
         />
       )}
       {screen === 'home' && <HomeScreen
+          name={people.me['Full name']}
           unread={unread.length}
           onNotifications={() => go('notifications')}
           onAction={(what) => {
@@ -167,6 +254,7 @@ export default function App() {
             else if (what === 'Tasks') go('tasks');
             else if (what === 'Add') go('addUpdate');
             else if (what === 'Language choice') go('settings');
+            else if (what === 'My profile') { setEditing('me'); go('editProfile'); }
             else if (what === 'Consultation' || what === 'All Today’s Activities') go('schedule');
             else notBuilt(what);
           }}
@@ -202,10 +290,13 @@ export default function App() {
             onPress: () => {
               if (editingId) {
                 setBookings((list) => list.map((b) => (b.id === editingId ? { ...b, details: appointment } : b)));
+                const status = bookings.find((b) => b.id === editingId)?.status;
+                save(() => supabase.from('appointments').update({ data: { status, details: appointment } }).eq('id', editingId));
                 setEditingId(undefined);
                 setHistory(['home', 'schedule']);
               } else {
                 setBookings((list) => [{ id: Date.now(), status: 'Upcoming', details: appointment }, ...list]);
+                save(() => supabase.from('appointments').insert({ data: { status: 'Upcoming', details: appointment } }));
                 setHistory(['home', 'eventAdded']);
               }
             },
@@ -241,6 +332,7 @@ export default function App() {
                   style: 'destructive',
                   onPress: () => {
                     setBookings((list) => list.filter((b) => b.id !== viewing.id));
+                    save(() => supabase.from('appointments').delete().eq('id', viewing.id));
                     back();
                   },
                 },
@@ -250,6 +342,8 @@ export default function App() {
       )}
       {screen === 'calendar' && (
         <CalendarScreen
+          tasks={tasks}
+          meds={meds}
           bookings={bookings}
           onBack={back}
           onView={(booking) => {
@@ -269,7 +363,11 @@ export default function App() {
             go('details');
           }}
           onCancel={(id, reason) =>
-            asEditor(() => setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: 'Cancelled', reason } : b))))
+            asEditor(() => {
+              setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: 'Cancelled', reason } : b)));
+              const details = bookings.find((b) => b.id === id)?.details;
+              save(() => supabase.from('appointments').update({ data: { status: 'Cancelled', reason, details } }).eq('id', id));
+            })
           }
           onRebook={(details) => {
             setAppointment({ ...details, date: undefined, time: '' });
@@ -292,11 +390,14 @@ export default function App() {
       )}
       {screen === 'medications' && (
         <Medications meds={meds}
-          onTaken={canMarkTaken(role) ? (i) => setMeds((l) => l.map((m, n) => (n === i ? { ...m, taken: true } : m))) : undefined} onBack={back} onAdd={() => go('addMed')} onRemind={() => go('reminder')} />
+          onTaken={canMarkTaken(role) ? (i) => {
+            setMeds((l) => l.map((m, n) => (n === i ? { ...m, taken: true } : m)));
+            save(() => supabase.from('dose_logs').insert({ medication_id: meds[i].id, day: today() }));
+          } : undefined} onBack={back} onAdd={() => go('addMed')} onRemind={() => go('reminder')} />
       )}
-      {screen === 'addMed' && <AddMedication onBack={back} onSave={(med) => { setMeds((l) => [...l, med]); back(); }} />}
-      {screen === 'addNote' && <AddNote onBack={back} />}
-      {screen === 'addTask' && <AddTask onBack={back} onSave={(task) => { setTasks((l) => [...l, task]); back(); }} />}
+      {screen === 'addMed' && <AddMedication onBack={back} onSave={(med) => { setMeds((l) => [...l, med]); back(); save(() => supabase.from('medications').insert({ data: med })); }} />}
+      {screen === 'addNote' && <AddNote onBack={back} onSave={(note) => { back(); save(() => supabase.from('notes').insert({ data: note })); }} />}
+      {screen === 'addTask' && <AddTask onBack={back} onSave={(task) => { setTasks((l) => [...l, task]); back(); save(() => supabase.from('tasks').insert({ data: task })); }} />}
       {screen === 'reports' && <Reports onBack={back} onVisit={() => go('visit')} />}
       {screen === 'visit' && <VisitSummary onBack={back} />}
       {screen === 'recap' && <Recap onBack={back} />}
@@ -305,30 +406,67 @@ export default function App() {
           onEdit={() => { setEditing('me'); go('editProfile'); }}
           onOpen={(i) => { setMemberIndex(i); go('member'); }}
           onAdd={() => go('addMember')} onSettings={() => go('settings')}
-          onLogOut={() => setHistory(['onboarding'])} />
+          onLogOut={logOut} />
       )}
       {screen === 'member' && (
         <MemberDetails people={people} member={members[memberIndex]} onBack={back}
           onEdit={() => { setEditing('recipient'); go('editProfile'); }}
-          onRemove={() => { if (role !== 'Admin') return denied(); back(); setMembers((l) => l.filter((_, i) => i !== memberIndex)); }} />
+          onRemove={async () => {
+            if (role !== 'Admin') return denied();
+            try {
+              await removeMember(members[memberIndex]);
+              back();
+              await loadAccount();
+            } catch (e) { Alert.alert('Could not remove', (e as Error).message); }
+          }} />
       )}
       {screen === 'forgot' && <Forgot onBack={back} onSent={() => go('resetCode')} />}
       {screen === 'careHome' && <CareHome onBack={back} onHelp={() => go('sosChoice')} />}
       {screen === 'sosChoice' && <SosChoice onBack={back} />}
       {screen === 'sosHold' && <SosHold onBack={back} onSent={() => go('alert')} />}
       {screen === 'alert' && <EmergencyAlert onBack={back} />}
-      {screen === 'inviteCode' && <InviteCode onBack={back} onNext={() => go('inviteJoin')} />}
-      {screen === 'inviteJoin' && <InviteJoin role={members[members.length - 1]?.role ?? 'Caregiver'} onBack={back}
-        onAccept={() => viewAs((members[members.length - 1]?.role ?? 'Caregiver') as Role)} onDecline={() => setHistory(['onboarding'])} />}
+      {screen === 'inviteCode' && (
+        <InviteCode onBack={back} onNext={async (code) => {
+          try {
+            setInvite({ ...(await useCode(code, false)), code });
+            go('inviteJoin');
+          } catch (e) { Alert.alert('Could not check the code', (e as Error).message); }
+        }} />
+      )}
+      {screen === 'inviteJoin' && invite && (
+        <InviteJoin info={invite} onBack={back} onDecline={back}
+          onAccept={async () => {
+            try {
+              await useCode(invite.code, true);
+              await loadAccount();
+              setHistory(['home']);
+            } catch (e) { Alert.alert('Could not join', (e as Error).message); }
+          }} />
+      )}
       {screen === 'chatList' && <ChatList onBack={back} onOpen={() => go('chat')} />}
       {screen === 'chat' && <Chat onBack={back} />}
       {screen === 'settings' && <Settings onBack={back} />}
       {screen === 'editProfile' && (
-        <EditProfile people={people} start={editing} onBack={back} onSave={(p) => { setPeople(p); back(); }} />
+        <EditProfile people={people} start={editing} onBack={back} onSave={async (p) => {
+          setPeople(p);
+          back();
+          saveRecipient(p.recipient);
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) return;
+          const problem = await savePhoto(data.session.user.id, 'me', p.me.photo);
+          if (problem) Alert.alert('Could not save your photo', problem);
+          const { error } = await supabase.from('profiles')
+            .update({ full_name: p.me['Full name'], phone: p.me.Phone }).eq('id', data.session.user.id);
+          if (error) Alert.alert('Could not save your profile', error.message);
+        }} />
       )}
       {screen === 'tasks' && (
         <Tasks tasks={tasks} onBack={back} onAdd={() => go('addTask')}
-          onToggle={(i) => setTasks((l) => l.map((t, n) => (n === i ? { ...t, done: !t.done } : t)))} />
+          onToggle={(i) => {
+            const { id, ...task } = tasks[i];
+            setTasks((l) => l.map((t, n) => (n === i ? { ...t, done: !t.done } : t)));
+            save(() => supabase.from('tasks').update({ data: { ...task, done: !task.done } }).eq('id', id!));
+          }} />
       )}
       {screen === 'resetCode' && <ResetCode onBack={back} onNext={() => go('newPass')} />}
       {screen === 'newPass' && <NewPassword onBack={back} onDone={() => setHistory(['onboarding', 'login'])} />}
@@ -341,6 +479,7 @@ export default function App() {
         </Text>
       )}
       {tab && <NavBar active={tab} onSelect={selectTab} />}
+    </PeopleProvider>
     </SafeAreaProvider>
     </LanguageProvider>
   );

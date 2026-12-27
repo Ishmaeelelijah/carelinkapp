@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, screenTitle } from '../theme';
 import type { Booking } from './ScheduleScreen';
+import type { Task } from './MoreScreens';
+import type { Med } from './MedicationScreens';
 
 type Event = { id: string; date: Date; time: string; title: string; note: string; color: string; booking?: Booking };
 
@@ -11,31 +13,34 @@ const daysFromToday = (n: number) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 };
-const walk = { time: '10:30-11:30', title: 'Routine Morning Walk', note: 'Make sure to take a walk in the morning after breakfast', color: '#22C55E' };
-const call = { time: '15:00-16:30', title: 'Call Mary and Tom', note: 'Mary and Tom will call you back if you missed the call', color: colors.accent };
-// Sample events sit on today and the next two days
-const samples: Event[] = [0, 1, 2].flatMap((n) =>
-  [walk, call].map((e) => ({ ...e, id: `${e.title}-${n}`, date: daysFromToday(n) })),
-);
+type Props = { tasks: Task[]; meds: Med[]; bookings: Booking[]; onBack: () => void; onView: (booking: Booking) => void };
 
-type Props = { bookings: Booking[]; onBack: () => void; onView: (booking: Booking) => void };
-
-export default function CalendarScreen({ bookings, onBack, onView }: Props) {
+export default function CalendarScreen({ tasks, meds, bookings, onBack, onView }: Props) {
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState(() => daysFromToday(0));
   const [month, setMonth] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1));
-  const [removed, setRemoved] = useState<string[]>([]);
 
   const events: Event[] = [
-    ...samples.filter((e) => !removed.includes(e.id)),
     ...bookings
       .filter((b) => b.status !== 'Cancelled' && b.details.date)
       .map((b) => ({
         id: `booking-${b.id}`, date: b.details.date!, time: b.details.time, title: b.details.title,
         note: b.details.note, color: colors.blue, booking: b,
       })),
+    // Tasks saved before dates were added show on today
+    ...tasks.map((task, i) => ({
+      id: `task-${i}`, date: task.date ? new Date(`${task.date}T00:00:00`) : daysFromToday(0),
+      time: 'Task', title: task.title, note: `${task.sub}${task.done ? ' · Done' : ''}`, color: '#22C55E',
+    })),
   ];
-  const on = (date: Date) => events.filter((e) => e.date.toDateString() === date.toDateString());
+  // Medicines repeat every day from today
+  const medsOn = (date: Date): Event[] =>
+    date < daysFromToday(0) ? [] : meds.map((m, i) => ({
+      id: `med-${i}`, date, time: m.time, title: `${m.name} ${m.dose}`, note: m.note, color: '#F59E0B',
+    }));
+  const on = (date: Date) => [...events.filter((e) => e.date.toDateString() === date.toDateString()), ...medsOn(date)];
+  // One dot per kind of entry
+  const dots = (date: Date) => [...new Set(on(date).map((e) => e.color))];
 
   const move = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
   const goToday = () => {
@@ -51,14 +56,6 @@ export default function CalendarScreen({ bookings, onBack, onView }: Props) {
     { length: Math.ceil((lead + length) / 7) * 7 },
     (_, i) => new Date(month.getFullYear(), month.getMonth(), i - lead + 1),
   );
-
-  const menu = (event: Event) =>
-    Alert.alert(event.title, undefined, [
-      event.booking
-        ? { text: 'View details', onPress: () => onView(event.booking!) }
-        : { text: 'Remove', style: 'destructive', onPress: () => setRemoved((r) => [...r, event.id]) },
-      { text: 'Close', style: 'cancel' },
-    ]);
 
   return (
     <ScrollView
@@ -102,8 +99,8 @@ export default function CalendarScreen({ bookings, onBack, onView }: Props) {
                   </Text>
                 </View>
                 <View style={styles.dots}>
-                  {on(date).slice(0, 3).map((e) => (
-                    <View key={e.id} style={[styles.dot, { backgroundColor: e.color }]} />
+                  {dots(date).map((color) => (
+                    <View key={color} style={[styles.dot, { backgroundColor: color }]} />
                   ))}
                 </View>
               </Pressable>
@@ -121,9 +118,11 @@ export default function CalendarScreen({ bookings, onBack, onView }: Props) {
             <Text style={styles.text}>{e.title}</Text>
             {!!e.note && <Text style={[styles.text, { color: colors.muted }]}>{e.note}</Text>}
           </View>
-          <Pressable onPress={() => menu(e)} hitSlop={16} accessibilityLabel={`Options for ${e.title}`}>
-            <Text style={styles.more}>•••</Text>
-          </Pressable>
+          {e.booking && (
+            <Pressable onPress={() => onView(e.booking!)} hitSlop={16} accessibilityLabel={`View ${e.title}`}>
+              <Text style={styles.more}>•••</Text>
+            </Pressable>
+          )}
         </View>
       ))}
     </ScrollView>

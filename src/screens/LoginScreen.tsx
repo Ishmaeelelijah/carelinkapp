@@ -1,20 +1,32 @@
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { configured, supabase } from '../lib/supabase';
 import { colors, fonts, screenTitle } from '../theme';
 import SocialButtons from '../components/SocialButtons';
 
-type Props = { onAction: (what: string) => void; onSignUp: () => void };
+type Props = { onAction: (what: string) => void; onSignUp: () => void; onSignedIn: () => void };
 
-export default function LoginScreen({ onAction, onSignUp }: Props) {
+export default function LoginScreen({ onAction, onSignUp, onSignedIn }: Props) {
   const insets = useSafeAreaInsets();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
+
+  const [busy, setBusy] = useState(false);
+  const signIn = async () => {
+    if (!configured) return Alert.alert('Supabase is not set up', 'See SUPABASE-SETUP.md');
+    if (!username.trim() || !password) return Alert.alert('Enter your email and password');
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: username.trim(), password });
+    setBusy(false);
+    if (error) return Alert.alert('Could not sign in', error.message);
+    onSignedIn();
+  };
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -34,7 +46,8 @@ export default function LoginScreen({ onAction, onSignUp }: Props) {
 
         <TextInput
           style={[styles.input, { marginTop: 27 }]}
-          placeholder="Full Name/Username"
+          placeholder="Email"
+          keyboardType="email-address"
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           value={username}
@@ -67,8 +80,8 @@ export default function LoginScreen({ onAction, onSignUp }: Props) {
           </Pressable>
         </View>
 
-        <Pressable accessibilityRole="button" style={styles.button} onPress={() => onAction('Sign in')}>
-          <Text style={styles.buttonText}>Sign in</Text>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={signIn} disabled={busy}>
+          <Text style={styles.buttonText}>{busy ? 'Signing in…' : 'Sign in'}</Text>
         </Pressable>
 
         <SocialButtons onAction={onAction} />

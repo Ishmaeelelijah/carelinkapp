@@ -9,7 +9,7 @@ export default function AllSetScreen({ onContinue }: { onContinue: () => void })
       <Image source={require('../../assets/success.png')} style={styles.success} />
       <Text style={styles.title}>You’re All Set</Text>
       <Text style={styles.body}>
-        Your phone number has been successfully verified. Let's get your account set up by choosing how
+        Your account has been created. Let's get your account set up by choosing how
         you'll use the app.
       </Text>
     </Screen>
