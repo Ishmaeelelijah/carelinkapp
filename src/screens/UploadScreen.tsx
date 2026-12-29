@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
 import Loading from '../components/Loading';
+import { addFile, listFiles, removeFile, signedIn } from '../lib/uploads';
 import TopBar from '../components/TopBar';
 import { Field, Select } from '../components/Form';
 
@@ -20,6 +21,10 @@ type Upload = {
   note?: string;
   preview?: ImageSource | number;
   tooLarge?: boolean;
+  uri?: string;
+  extension?: string;
+  path?: string;
+  url?: string;
 };
 
 const samples: Record<'document' | 'image', Upload[]> = {
@@ -41,15 +46,31 @@ export default function UploadScreen({ kind, onBack, onDone }: Props) {
 
   const [sending, setSending] = useState<Upload>();
 
-  // Demo only: waits 2 seconds in place of a real upload
+  // Show the circle's saved files when signed in
+  const reload = async () => {
+    if (!(await signedIn())) return;
+    const files = await listFiles(kind);
+    setUploads(files.map((f, i) => ({ ...f, id: i, preview: f.type === 'PDF' ? undefined : { uri: f.url } })));
+  };
+  const report = (e: unknown) => Alert.alert('Something went wrong', (e as Error).message);
+  useEffect(() => { reload().catch(report); }, []);
+
   useEffect(() => {
     if (!sending) return;
-    const timer = setTimeout(() => {
-      setUploads((list) => [...list, sending]);
+    (async () => {
+      try {
+        if (await signedIn()) {
+          const { title, type, size, date, note } = sending;
+          await addFile(kind, { title, type, size, date, note }, sending.extension!, sending.uri!);
+          await reload();
+        } else setUploads((list) => [...list, sending]);
+        setToast('success');
+      } catch (e) {
+        report(e);
+        setToast('error');
+      }
       setSending(undefined);
-      setToast('success');
-    }, 2000);
-    return () => clearTimeout(timer);
+    })();
   }, [sending]);
 
   const receive = (name: string, size: number, uri: string) => {
@@ -61,6 +82,8 @@ export default function UploadScreen({ kind, onBack, onDone }: Props) {
       size,
       date: new Date().toLocaleDateString('en-GB'),
       preview: extension === 'PDF' ? undefined : { uri },
+      uri,
+      extension: extension === 'JPEG' ? 'JPG' : extension,
     };
     if (size > MAX_BYTES) {
       setUploads((list) => [...list, { ...file, tooLarge: true }]);
@@ -103,12 +126,12 @@ export default function UploadScreen({ kind, onBack, onDone }: Props) {
               <Text style={[styles.text, red]}>{file.type}</Text>
             </View>
           )}
-          <View style={{ flex: 1 }}>
+          <Pressable style={{ flex: 1 }} onPress={() => file.url && Linking.openURL(file.url)}>
             <Text style={[styles.name, red]} numberOfLines={1}>{file.title}</Text>
             <Text style={[styles.muted, red]}>
               {file.tooLarge ? 'File is too large. Max is 25 MB' : `${(file.size / 1048576).toFixed(1)} MB - ${file.date}`}
             </Text>
-          </View>
+          </Pressable>
           {file.tooLarge ? (
             <Image source={require('../../assets/warning.png')} style={styles.status} />
           ) : (
@@ -142,7 +165,19 @@ export default function UploadScreen({ kind, onBack, onDone }: Props) {
           </Pressable>
         </View>
         <View style={styles.list}>
-          {uploads.map((file) => row(file, () => setUploads((list) => list.filter((f) => f.id !== file.id))))}
+          {uploads.map((file) => row(file, () =>
+            Alert.alert(`Delete ${file.title}?`, undefined, [
+              { text: 'Keep', style: 'cancel' },
+              {
+                text: 'Delete', style: 'destructive',
+                onPress: async () => {
+                  try {
+                    if (file.path) await removeFile(file.path);
+                    setUploads((list) => list.filter((f) => f.id !== file.id));
+                  } catch (e) { report(e); }
+                },
+              },
+            ])))}
         </View>
         <Pressable style={[styles.button, { marginTop: 'auto' }]} onPress={onDone}>
           <Text style={styles.buttonText}>Continue</Text>

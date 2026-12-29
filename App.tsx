@@ -39,6 +39,7 @@ import { LanguageProvider } from './src/i18n';
 import { Role, canEditAppointments, canMarkTaken, canOpen, roles } from './src/roles';
 import { supabase } from './src/lib/supabase';
 import { Invite, createInvite, loadCircle, removeMember, useCode } from './src/lib/circle';
+import { withStatus } from './src/lib/appointments';
 import { loadCare, today } from './src/lib/care';
 import { loadPhoto, savePhoto } from './src/lib/photos';
 import { PeopleProvider } from './src/people';
@@ -166,6 +167,20 @@ export default function App() {
   // Pick up other members' changes whenever Home opens
   useEffect(() => { if (history[history.length - 1] === 'home') refresh(); }, [history]);
 
+  // Re-check the clock every minute so finished appointments move to Completed
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const current = withStatus(bookings, now);
+  const complete = (id: number) =>
+    asEditor(() => {
+      setBookings((list) => list.map((b) => (b.id === id ? { ...b, status: 'Completed' } : b)));
+      const details = bookings.find((b) => b.id === id)?.details;
+      save(() => supabase.from('appointments').update({ data: { status: 'Completed', details } }).eq('id', id));
+    });
+
   // Android back button goes to the previous screen
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -241,6 +256,10 @@ export default function App() {
         />
       )}
       {screen === 'home' && <HomeScreen
+          onComplete={complete}
+          meds={meds}
+          bookings={current}
+          tasks={tasks}
           name={people.me['Full name']}
           unread={unread.length}
           onNotifications={() => go('notifications')}
@@ -344,7 +363,7 @@ export default function App() {
         <CalendarScreen
           tasks={tasks}
           meds={meds}
-          bookings={bookings}
+          bookings={current}
           onBack={back}
           onView={(booking) => {
             setViewing(booking);
@@ -356,7 +375,8 @@ export default function App() {
       {screen === 'location' && <LocationScreen onBack={back} />}
       {screen === 'schedule' && (
         <ScheduleScreen
-          bookings={bookings}
+          bookings={current}
+          onComplete={complete}
           onBack={back}
           onView={(booking) => {
             setViewing(booking);

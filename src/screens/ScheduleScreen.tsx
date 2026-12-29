@@ -28,11 +28,12 @@ type Props = {
   onBack: () => void;
   onView: (booking: Booking) => void;
   onCancel: (id: number, reason: string) => void;
+  onComplete: (id: number) => void;
   onRebook: (details: Appointment) => void;
   onSummary: () => void;
 };
 
-export default function ScheduleScreen({ bookings, onBack, onView, onCancel, onRebook, onSummary }: Props) {
+export default function ScheduleScreen({ bookings, onBack, onView, onCancel, onComplete, onRebook, onSummary }: Props) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Booking['status']>('Upcoming');
   const shown = bookings.filter((b) => b.status === tab);
@@ -83,7 +84,12 @@ export default function ScheduleScreen({ bookings, onBack, onView, onCancel, onR
               </View>
             </View>
 
-            <View style={[styles.row, { marginTop: 14 }]}>
+            {tab === 'Upcoming' && (
+              <View style={[styles.row, { marginTop: 14 }]}>
+                {button('Mark as complete', () => onComplete(booking.id), '#0F766E', colors.onBlue, true)}
+              </View>
+            )}
+            <View style={[styles.row, { marginTop: 10 }]}>
               {tab === 'Upcoming' && (
                 <>
                   {button('View Details', () => onView(booking), colors.blue)}

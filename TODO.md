@@ -1,6 +1,9 @@
 # CareLink status
 
 ## Done
+- Documents and photos saved privately and shared with the circle
+- Correct Home icons; appointments complete automatically or with a button
+- Home shows real medications, appointments and tasks
 - Calendar shows real appointments, tasks and medications (sample walk and call removed)
 - Medications, daily doses, appointments, tasks and notes saved and shared in the circle
 - Care circle, 8-digit invite codes and roles saved in the database
@@ -29,8 +32,10 @@
 - Notification tabs filter; "Mark as read" works
 
 ## Still to do
+- Run `supabase/documents.sql`
+- Next: care chat, then medication reminders, SOS and location
 - Run `supabase/daily-care.sql`
-- Home cards, calendar sample entries, reports and recap still show sample data
+- Reports, recap and notifications still show sample data
 - Notes list, documents/uploads, medicine reminder, chat and SOS tables
 - Run `supabase/circle.sql`
 - Test invites with a second account

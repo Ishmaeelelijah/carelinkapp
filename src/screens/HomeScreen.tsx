@@ -1,3 +1,6 @@
+import type { Med } from './MedicationScreens';
+import type { Booking } from './ScheduleScreen';
+import type { Task } from './MoreScreens';
 import { usePeople } from '../people';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
@@ -7,7 +10,7 @@ import { useLanguage } from '../i18n';
 import { Avatar } from '../components/Kit';
 import { colors, fonts } from '../theme';
 
-type Props = { name: string; unread: number; onNotifications: () => void; onAction: (what: string) => void };
+type Props = { onComplete: (id: number) => void; meds: Med[]; bookings: Booking[]; tasks: Task[]; name: string; unread: number; onNotifications: () => void; onAction: (what: string) => void };
 
 const actions = [
   { label: 'Tasks', icon: require('../../assets/tasks.png') },
@@ -18,21 +21,38 @@ const actions = [
 ];
 const family = require('../../assets/family-blue.svg');
 const upcoming = { status: 'Upcoming', color: '#F59E0B', tint: '#FEEBCD' };
-const done = { status: 'Completed', color: '#22C55E', tint: '#D3F3DF' };
-const today = [
-  { time: '12:00 PM - 13:30 PM', type: 'General Check Up', name: 'Dr Hendry, Geriatrician', by: 'General Practitioner', icon: require('../../assets/doctor.png'), ...upcoming },
-  { time: '14:30 PM - 15:30 PM', type: 'Family Visit', name: 'Family Care', by: 'Assisted by Alex Collins', icon: family, ...upcoming },
-];
-const recent = [
-  { time: '8:30 AM', type: 'Medical Care', name: 'Breakfast', by: 'Assisted by Alex Collins', icon: family, ...done },
-  { time: '09:30 AM - 10:00 AM', type: 'Medical Care', name: 'Morning Walk', by: 'Assisted by Alex Collins', icon: family, ...done },
-];
+const done = { status: 'Done', color: '#22C55E', tint: '#D3F3DF' };
+type Activity = typeof upcoming & { time: string; type: string; name: string; by: string; kind: 'appointment' | 'medication' | 'task'; id?: number };
+const icons = { appointment: require('../../assets/calander.svg'), medication: require('../../assets/pill.svg'), task: family };
+const isToday = (date?: string) => !date || new Date(`${date}T00:00:00`).toDateString() === new Date().toDateString();
 
-export default function HomeScreen({ name, unread, onNotifications, onAction }: Props) {
+export default function HomeScreen({ onComplete, meds, bookings, tasks, name, unread, onNotifications, onAction }: Props) {
   const who = usePeople();
   const insets = useSafeAreaInsets();
   const { language, t } = useLanguage();
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  // Next appointments first, then today's open tasks
+  const todays: Activity[] = [
+    ...bookings
+      .filter((b) => b.status === 'Upcoming' && b.details.date && b.details.date >= new Date(new Date().setHours(0, 0, 0, 0)))
+      .sort((a, b) => a.details.date!.getTime() - b.details.date!.getTime())
+      .slice(0, 2)
+      .map((b) => ({
+        time: `${b.details.date!.toLocaleDateString('en-GB')} · ${b.details.time}`, type: b.details.type,
+        name: b.details.title, by: b.details.doctor || b.details.location, kind: 'appointment' as const, id: b.id, ...upcoming,
+      })),
+    ...tasks.filter((x) => !x.done && isToday(x.date)).map((x) => ({ time: 'Today', type: 'Task', name: x.title, by: x.sub, kind: 'task' as const, ...upcoming })),
+  ];
+  const recent: Activity[] = [
+    ...bookings
+      .filter((b) => b.status === 'Completed' && b.details.date?.toDateString() === new Date().toDateString())
+      .map((b) => ({ time: b.details.time, type: b.details.type, name: b.details.title, by: b.details.doctor, kind: 'appointment' as const, ...done })),
+    ...meds.filter((m) => m.taken).map((m) => ({ time: m.time, type: 'Medication', name: `${m.name} ${m.dose}`, by: 'Taken today', kind: 'medication' as const, ...done })),
+    ...tasks.filter((x) => x.done && isToday(x.date)).map((x) => ({ time: 'Today', type: 'Task', name: x.title, by: x.sub, kind: 'task' as const, ...done })),
+  ];
+  const due = meds.filter((m) => !m.taken);
+  const empty = (text: string) => <Text style={[styles.muted, { marginBottom: 8 }]}>{text}</Text>;
 
   const section = (title: string, viewAll = true) => (
     <View style={styles.sectionRow}>
@@ -55,23 +75,25 @@ export default function HomeScreen({ name, unread, onNotifications, onAction }: 
     </View>
   );
 
-  const activity = (item: (typeof today)[number]) =>
-    card(item.name, item.time, (
+  const activity = (item: Activity, i: number) =>
+    card(`${item.name}-${i}`, item.time, (
       <View style={{ flex: 1 }}>
-        <View style={styles.between}>
-          <Text style={styles.text}>{item.type}</Text>
-          <Text style={styles.muted}>Last updated 12:30</Text>
-        </View>
+        <Text style={styles.text}>{item.type}</Text>
         <View style={[styles.row, { marginTop: 10 }]}>
-          <Image source={item.icon as ImageSource} style={styles.avatar} />
+          <Image source={icons[item.kind]} style={styles.avatar} />
           <View style={styles.flex}>
             <Text style={styles.text}>{item.name}</Text>
-            <Text style={styles.muted}>{item.by.replace('Alex Collins', who.myName)}</Text>
+            {!!item.by && <Text style={styles.muted}>{item.by}</Text>}
           </View>
           <Text style={[styles.pill, { color: item.color, borderColor: item.color, backgroundColor: item.tint }]}>
             {item.status}
           </Text>
         </View>
+        {item.id !== undefined && (
+          <Pressable onPress={() => onComplete(item.id!)} style={{ marginTop: 10, alignSelf: 'flex-end' }} hitSlop={10}>
+            <Text style={[styles.text, { color: colors.blue }]}>Mark as complete</Text>
+          </Pressable>
+        )}
       </View>
     ));
 
@@ -114,7 +136,7 @@ export default function HomeScreen({ name, unread, onNotifications, onAction }: 
       <View style={styles.hero}>
         <View style={[styles.row, styles.live]}>
           <View style={styles.dot} />
-          <Text style={[styles.small, { color: '#22C55E' }]}>Live Status - Stable Today</Text>
+          <Text style={[styles.small, { color: '#22C55E' }]}>{meds.length ? `${meds.length - due.length} of ${meds.length} doses taken today` : 'No medication added yet'}</Text>
         </View>
         <View style={[styles.row, { marginTop: 16, alignItems: 'flex-start' }]}>
           <Avatar name={who.name} photo={who.photo} size={65} />
@@ -149,25 +171,24 @@ export default function HomeScreen({ name, unread, onNotifications, onAction }: 
       </ScrollView>
 
       {section('Medication')}
-      {[0, 1].map((i) =>
-        card(i, '12:00 PM - 13:30 PM', (
+      {!due.length && empty(meds.length ? 'All doses taken today' : 'No medication added yet')}
+      {due.slice(0, 2).map((m, i) =>
+        card(i, m.time, (
           <>
             <Image source={require('../../assets/pill.svg')} style={styles.avatar} />
             <View style={styles.flex}>
-              <Text style={styles.text}>Paracetamol 500mg</Text>
-              <Text style={styles.muted}>Tablet (1 Pill) - After meal</Text>
-              <View style={[styles.row, { marginTop: 4 }]}>
-                <Text style={[styles.pill, { color: '#EF4444', borderColor: '#EF4444', backgroundColor: '#FDDADA' }]}>1/3 times</Text>
-                <Text style={[styles.pill, { color: '#F59E0B', borderColor: '#F59E0B', backgroundColor: '#FEEBCD' }]}>5 Days (till 23 Sep)</Text>
-              </View>
+              <Text style={styles.text}>{m.name} {m.dose}</Text>
+              <Text style={styles.muted}>{m.note}</Text>
             </View>
           </>
         )),
       )}
 
       {section('Today’s Activities')}
-      {today.map(activity)}
+      {!todays.length && empty('Nothing coming up')}
+      {todays.map(activity)}
       {section('Recent Activity')}
+      {!recent.length && empty('Nothing done yet today')}
       {recent.map(activity)}
     </ScrollView>
     <Pressable accessibilityRole="button" accessibilityLabel="Add new" onPress={() => onAction('Add')}
