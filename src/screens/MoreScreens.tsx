@@ -117,41 +117,6 @@ export function InviteJoin({ info, onBack, onAccept, onDecline }: Back & {
   );
 }
 
-export function ChatList({ onBack, onOpen }: Back & { onOpen: () => void }) {
-  return (
-    <Page title="Care Chat" onBack={onBack}>
-      <Row left={<Avatar name="Care Circle" />} title="Care circle" sub="Diana: She enjoyed her walk" onPress={onOpen} />
-    </Page>
-  );
-}
-
-export function Chat({ onBack }: Back) {
-  const [messages, setMessages] = useState([
-    { text: 'Morning all. Breakfast is done.', me: false },
-    { text: 'Great, did she take her tablets?', me: true },
-    { text: 'Yes, both at 09:00.', me: false },
-  ]);
-  const [draft, setDraft] = useState('');
-  const send = () => {
-    if (!draft.trim()) return;
-    setMessages([...messages, { text: draft.trim(), me: true }]);
-    setDraft('');
-  };
-  return (
-    <Page title="Care Circle" onBack={onBack}>
-      {messages.map((m, i) => (
-        <View key={i} style={[s.bubble, m.me && s.mine]}>
-          <Text style={[s.text, m.me && { color: colors.onBlue }]}>{m.text}</Text>
-        </View>
-      ))}
-      <View style={s.composer}>
-        <View style={{ flex: 1 }}><Field placeholder="Message" value={draft} onChangeText={setDraft} onSubmitEditing={send} /></View>
-        <Pressable style={s.send} onPress={send} accessibilityLabel="Send"><Text style={s.bigText}>↑</Text></Pressable>
-      </View>
-    </Page>
-  );
-}
-
 export function Settings({ onBack }: Back) {
   const [on, setOn] = useState<Record<string, boolean>>({ 'Medication reminders': true, Appointments: true, 'Safe zone alerts': true, 'Location sharing': true });
   const { language, setLanguage } = useLanguage();

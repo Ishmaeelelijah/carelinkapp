@@ -31,7 +31,7 @@ import { NavBar } from './src/components/Kit';
 import { AddMedication, Med, Medications, sampleMeds } from './src/screens/MedicationScreens';
 import { AddNote, AddTask, Forgot, Recap, Reports, VisitSummary } from './src/screens/CareScreens';
 import {
-  CareHome, Chat, ChatList, EmergencyAlert, InviteCode, InviteJoin, NewPassword,
+  CareHome, EmergencyAlert, InviteCode, InviteJoin, NewPassword,
   ResetCode, Settings, SosChoice, SosHold, Task, Tasks, sampleTasks,
 } from './src/screens/MoreScreens';
 import { EditProfile, MemberDetails, People, Profile, Who, samplePeople } from './src/screens/ProfileScreens';
@@ -43,6 +43,7 @@ import { withStatus } from './src/lib/appointments';
 import { loadCare, today } from './src/lib/care';
 import { loadPhoto, savePhoto } from './src/lib/photos';
 import { PeopleProvider } from './src/people';
+import { Chat, ChatList } from './src/screens/ChatScreen';
 import EventAddedScreen from './src/screens/EventAddedScreen';
 import MembersScreen, { Member, sampleMembers } from './src/screens/MembersScreen';
 

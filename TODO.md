@@ -1,6 +1,7 @@
 # CareLink status
 
 ## Done
+- Live care circle chat
 - Documents and photos saved privately and shared with the circle
 - Correct Home icons; appointments complete automatically or with a button
 - Home shows real medications, appointments and tasks
@@ -32,8 +33,10 @@
 - Notification tabs filter; "Mark as read" works
 
 ## Still to do
+- Run `supabase/chat.sql`
+- Chat notifications when the app is closed
 - Run `supabase/documents.sql`
-- Next: care chat, then medication reminders, SOS and location
+- Next: medication reminders, SOS and location
 - Run `supabase/daily-care.sql`
 - Reports, recap and notifications still show sample data
 - Notes list, documents/uploads, medicine reminder, chat and SOS tables
