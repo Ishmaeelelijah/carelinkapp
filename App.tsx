@@ -40,6 +40,8 @@ import { Role, canEditAppointments, canMarkTaken, canOpen, roles } from './src/r
 import { supabase } from './src/lib/supabase';
 import { Invite, createInvite, loadCircle, removeMember, useCode } from './src/lib/circle';
 import { withStatus } from './src/lib/appointments';
+import * as Notifications from 'expo-notifications';
+import { syncReminders } from './src/lib/reminders';
 import { loadCare, today } from './src/lib/care';
 import { loadPhoto, savePhoto } from './src/lib/photos';
 import { PeopleProvider } from './src/people';
@@ -139,6 +141,7 @@ export default function App() {
   };
   const logOut = async () => {
     await supabase.auth.signOut();
+    await Notifications.cancelAllScheduledNotificationsAsync();
     setMeds(sampleMeds);
     setBookings(sampleBookings);
     setTasks(sampleTasks);
@@ -181,6 +184,25 @@ export default function App() {
       const details = bookings.find((b) => b.id === id)?.details;
       save(() => supabase.from('appointments').update({ data: { status: 'Completed', details } }).eq('id', id));
     });
+
+  // The medicine shown on the reminder screen
+  const [remindId, setRemindId] = useState<number>();
+  const remindMed = meds.find((m) => m.id === remindId) ?? meds.find((m) => !m.taken);
+  // Keep the phone's daily reminders in step with the medication list
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session && canMarkTaken(role)) syncReminders(meds).catch(() => {});
+      else Notifications.cancelAllScheduledNotificationsAsync();
+    });
+  }, [meds.map((m) => `${m.id}${m.time}${m.note}`).join(), role]);
+  // Tapping a reminder opens it
+  const tapped = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const id = tapped?.notification.request.content.data?.medId;
+    if (typeof id !== 'number') return;
+    setRemindId(id);
+    setHistory(['home', 'reminder']);
+  }, [tapped]);
 
   // Android back button goes to the previous screen
   useEffect(() => {
@@ -372,7 +394,13 @@ export default function App() {
           }}
         />
       )}
-      {screen === 'reminder' && <ReminderScreen onDone={back} />}
+      {screen === 'reminder' && <ReminderScreen med={remindMed} onDone={back}
+          onTake={() => {
+            const id = remindMed?.id;
+            if (!canMarkTaken(role) || id === undefined || remindMed?.taken) return;
+            setMeds((l) => l.map((m) => (m.id === id ? { ...m, taken: true } : m)));
+            save(() => supabase.from('dose_logs').insert({ medication_id: id, day: today() }));
+          }} />}
       {screen === 'location' && <LocationScreen onBack={back} />}
       {screen === 'schedule' && (
         <ScheduleScreen
@@ -414,7 +442,7 @@ export default function App() {
           onTaken={canMarkTaken(role) ? (i) => {
             setMeds((l) => l.map((m, n) => (n === i ? { ...m, taken: true } : m)));
             save(() => supabase.from('dose_logs').insert({ medication_id: meds[i].id, day: today() }));
-          } : undefined} onBack={back} onAdd={() => go('addMed')} onRemind={() => go('reminder')} />
+          } : undefined} onBack={back} onAdd={() => go('addMed')} onRemind={(med) => { setRemindId(med.id); go('reminder'); }} />
       )}
       {screen === 'addMed' && <AddMedication onBack={back} onSave={(med) => { setMeds((l) => [...l, med]); back(); save(() => supabase.from('medications').insert({ data: med })); }} />}
       {screen === 'addNote' && <AddNote onBack={back} onSave={(note) => { back(); save(() => supabase.from('notes').insert({ data: note })); }} />}

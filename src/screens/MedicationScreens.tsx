@@ -14,14 +14,14 @@ export const sampleMeds: Med[] = [
 ];
 
 export function Medications({ meds, onBack, onAdd, onRemind, onTaken }: {
-  onTaken?: (index: number) => void; meds: Med[]; onBack: () => void; onAdd: () => void; onRemind: () => void;
+  onTaken?: (index: number) => void; meds: Med[]; onBack: () => void; onAdd: () => void; onRemind: (med: Med) => void;
 }) {
   const [open, setOpen] = useState<Med>();
   return (
     <Page title="Medications" onBack={onBack} button="Add Medication" onPress={onAdd}>
       {meds.map((m, i) => (
         <View key={i} style={s.timed}>
-          <Pressable onPress={m.taken ? undefined : onRemind}>
+          <Pressable onPress={m.taken ? undefined : () => onRemind(m)}>
             <Text style={s.time}>{m.time}{m.taken ? '' : ' · tap for reminder'}</Text>
           </Pressable>
           <Row left={<Pill color={m.color} />} title={`${m.name} ${m.dose}`} sub={m.note}

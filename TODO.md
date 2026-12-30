@@ -1,6 +1,7 @@
 # CareLink status
 
 ## Done
+- Daily medication reminders on the phone; tap to open, take, skip or reschedule
 - Live care circle chat
 - Documents and photos saved privately and shared with the circle
 - Correct Home icons; appointments complete automatically or with a button
@@ -33,6 +34,8 @@
 - Notification tabs filter; "Mark as read" works
 
 ## Still to do
+- `npx expo install expo-notifications`
+- Reminders for weekly medicines; missed-dose alerts to the family
 - Run `supabase/chat.sql`
 - Chat notifications when the app is closed
 - Run `supabase/documents.sql`

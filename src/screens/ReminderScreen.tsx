@@ -3,9 +3,13 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, screenTitle } from '../theme';
+import type { Med } from './MedicationScreens';
+import { remindAt } from '../lib/reminders';
 import TimeSlots from '../components/TimeSlots';
 
-export default function ReminderScreen({ onDone }: { onDone: () => void }) {
+type Props = { med?: Med; onTake: () => void; onDone: () => void };
+
+export default function ReminderScreen({ med, onTake, onDone }: Props) {
   const insets = useSafeAreaInsets();
   const [rescheduling, setRescheduling] = useState(false);
   const now = new Date();
@@ -35,23 +39,24 @@ export default function ReminderScreen({ onDone }: { onDone: () => void }) {
       <Text style={[styles.heading, screenTitle]}>MEDICINE REMINDER</Text>
       <View style={styles.centre}>
         <View style={styles.card}>
-          <Text style={styles.heading}>{day}, 09:00 AM</Text>
+          <Text style={styles.heading}>{day}, {med?.time}</Text>
           <Image source={require('../../assets/blue-pill.svg')} style={styles.pill} contentFit="contain" />
-          <Text style={styles.body}>Take 1 x Paracetamol 500mg after lunch. Clean your hands before taking it.</Text>
+          <Text style={styles.body}>{med ? `Take ${med.name} ${med.dose}, ${med.note}. Clean your hands before taking it.` : 'No medicine is due.'}</Text>
         </View>
       </View>
       <View style={styles.row}>
         {button('Skip', skip, colors.blue, true)}
         {button('Reschedule', () => setRescheduling(true), colors.blue, true)}
       </View>
-      {button('Take Now', () => finish('Marked as taken'), colors.accent)}
+      {button('Take Now', () => { onTake(); finish('Marked as taken'); }, colors.accent)}
       {rescheduling && (
         <TimeSlots
           value=""
           onClose={() => setRescheduling(false)}
-          onSelect={(time) => {
+          onSelect={async (time) => {
             setRescheduling(false);
-            finish(`Moved to ${time}`);
+            const set = med && (await remindAt(med, time));
+            finish(set ? `We’ll remind you at ${time}` : 'Allow notifications to set a reminder');
           }}
         />
       )}
