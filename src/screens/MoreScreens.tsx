@@ -4,6 +4,7 @@ import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } 
 import MapView, { Marker } from 'react-native-maps';
 import { colors, fonts } from '../theme';
 import { Avatar, Button, Chips, Heading, Page, Row } from '../components/Kit';
+import { call112, callFamily, raiseSos } from '../lib/sos';
 import { summary } from '../roles';
 import { Field } from '../components/Form';
 import { languages, useLanguage } from '../i18n';
@@ -25,18 +26,19 @@ const Big = ({ label, onPress, color = colors.blue, text = colors.onBlue, height
   </Pressable>
 );
 
-export function CareHome({ onBack, onHelp }: Back & { onHelp: () => void }) {
+export function CareHome({ med, onBack, onTake, onHelp }: Back & {
+  med?: { name: string; dose: string; time: string; note: string }; onTake: () => void; onHelp: () => void;
+}) {
   const who = usePeople();
-  const [taken, setTaken] = useState(false);
   return (
     <Page title="My Day" onBack={onBack}>
       <Row left={<Avatar name={who.name} photo={who.photo} size={64} />} title={`Hi ${who.first}`} sub={new Date().toDateString()} />
       <View style={s.panel}>
         <Text style={s.bigText}>Your medicine</Text>
-        <Text style={s.large}>Metformin 500mg at 18:00, with supper</Text>
-        <Big label={taken ? 'Taken ✓' : 'I took it'} color="#0F766E" height={64} onPress={() => setTaken(true)} />
+        <Text style={s.large}>{med ? `${med.name} ${med.dose} at ${med.time}, ${med.note}` : 'Nothing left to take today'}</Text>
+        {med && <Big label="I took it" color="#0F766E" height={64} onPress={onTake} />}
       </View>
-      <Big label={`Call ${who.myFirst}`} onPress={() => noNumber(who.myFirst)} />
+      <Big label="Call family" onPress={callFamily} />
       <Big label="I need help" color={RED} height={150} onPress={onHelp} />
     </Page>
   );
@@ -47,10 +49,10 @@ export function SosChoice({ onBack }: Back) {
   return (
     <Page title="Emergency SOS" onBack={onBack}>
       <Text style={s.large}>{who.first}, what do you need?</Text>
-      <Big label="Call an ambulance" color={RED} onPress={callEmergency} />
-      <Big label="I have fallen" color="#FDE2C0" text={colors.text} onPress={demo} />
-      <Big label={`Call ${who.myFirst}`} onPress={() => noNumber(who.myFirst)} />
-      <Big label="I am lost" color="#DDE8FC" text={colors.text} onPress={demo} />
+      <Big label="Call an ambulance" color={RED} onPress={() => { raiseSos('Ambulance'); call112(); }} />
+      <Big label="I have fallen" color="#FDE2C0" text={colors.text} onPress={() => raiseSos('I have fallen')} />
+      <Big label="Call family" onPress={callFamily} />
+      <Big label="I am lost" color="#DDE8FC" text={colors.text} onPress={() => raiseSos('I am lost')} />
       <Big label="I am okay, go back" color={colors.background} text={colors.text} height={64} onPress={onBack} />
     </Page>
   );
@@ -117,7 +119,7 @@ export function InviteJoin({ info, onBack, onAccept, onDecline }: Back & {
   );
 }
 
-export function Settings({ onBack }: Back) {
+export function Settings({ onBack, onPair }: Back & { onPair?: () => void }) {
   const [on, setOn] = useState<Record<string, boolean>>({ 'Medication reminders': true, Appointments: true, 'Safe zone alerts': true, 'Location sharing': true });
   const { language, setLanguage } = useLanguage();
   return (
@@ -129,6 +131,7 @@ export function Settings({ onBack }: Back) {
           <Switch value={on[key]} onValueChange={(v) => setOn({ ...on, [key]: v })} trackColor={{ true: colors.blue }} />
         </View>
       ))}
+      {onPair && <Row title="Pair care recipient’s phone" sub="Get a code for their device" onPress={onPair} />}
       <Row title="Phone permissions" sub="Camera, photos and location" onPress={() => Linking.openSettings()} />
       <Heading>Language</Heading>
       <Chips options={languages} value={language} onChange={setLanguage} />

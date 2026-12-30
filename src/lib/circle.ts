@@ -16,7 +16,7 @@ export async function loadCircle(userId: string) {
   const members: Member[] = [
     ...(rows.data ?? []).filter((r) => r.user_id !== userId).map((r) => {
       const p = profiles?.find((x) => x.id === r.user_id);
-      return { id: r.user_id, name: p?.full_name ?? 'Member', phone: p?.phone ?? '', role: r.role, status: 'Accepted' as const };
+      return { id: r.user_id, name: p?.full_name || (r.role === 'Care recipient' ? 'Their phone' : 'Member'), phone: p?.phone ?? '', role: r.role, status: 'Accepted' as const };
     }),
     ...(invites.data ?? []).map((i) => ({ code: i.code, name: i.name, role: i.role, status: 'Invitation Sent' as const })),
   ];

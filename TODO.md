@@ -1,6 +1,7 @@
 # CareLink status
 
 ## Done
+- SOS stage 1: phone pairing, help alerts with location, text family, I'm on my way; demo role bar removed
 - Daily medication reminders on the phone; tap to open, take, skip or reschedule
 - Live care circle chat
 - Documents and photos saved privately and shared with the circle
@@ -34,6 +35,9 @@
 - Notification tabs filter; "Mark as read" works
 
 ## Still to do
+- Run `supabase/sos.sql` and turn on anonymous sign-ins
+- `npx expo install expo-location expo-sms`
+- SOS stage 2: push to locked phones and automatic SMS. Not safe to rely on yet
 - `npx expo install expo-notifications`
 - Reminders for weekly medicines; missed-dose alerts to the family
 - Run `supabase/chat.sql`

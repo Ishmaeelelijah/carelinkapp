@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, BackHandler, Share, Text, View } from 'react-native';
+import { Alert, BackHandler, Share, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
   useFonts,
@@ -36,12 +36,13 @@ import {
 } from './src/screens/MoreScreens';
 import { EditProfile, MemberDetails, People, Profile, Who, samplePeople } from './src/screens/ProfileScreens';
 import { LanguageProvider } from './src/i18n';
-import { Role, canEditAppointments, canMarkTaken, canOpen, roles } from './src/roles';
+import { Role, canEditAppointments, canMarkTaken, canOpen } from './src/roles';
 import { supabase } from './src/lib/supabase';
 import { Invite, createInvite, loadCircle, removeMember, useCode } from './src/lib/circle';
 import { withStatus } from './src/lib/appointments';
 import * as Notifications from 'expo-notifications';
 import { syncReminders } from './src/lib/reminders';
+import SosBanner from './src/components/SosBanner';
 import { loadCare, today } from './src/lib/care';
 import { loadPhoto, savePhoto } from './src/lib/photos';
 import { PeopleProvider } from './src/people';
@@ -49,7 +50,7 @@ import { Chat, ChatList } from './src/screens/ChatScreen';
 import EventAddedScreen from './src/screens/EventAddedScreen';
 import MembersScreen, { Member, sampleMembers } from './src/screens/MembersScreen';
 
-type Route = 'onboarding' | 'login' | 'signup' | 'verify' | 'allSet' | 'setup' | 'profile' | 'addMember' | 'members' | 'home' | 'notifications' | 'addUpdate' | 'uploadDocument' | 'uploadImage' | 'appointment' | 'review' | 'eventAdded' | 'schedule' | 'details' | 'location' | 'calendar' | 'reminder' | 'medications' | 'addMed' | 'addNote' | 'addTask' | 'reports' | 'visit' | 'recap' | 'profileTab' | 'forgot' | 'careHome' | 'sosChoice' | 'sosHold' | 'alert' | 'inviteCode' | 'inviteJoin' | 'chatList' | 'chat' | 'settings' | 'editProfile' | 'tasks' | 'resetCode' | 'newPass' | 'member';
+type Route = 'onboarding' | 'login' | 'signup' | 'verify' | 'allSet' | 'setup' | 'profile' | 'addMember' | 'members' | 'home' | 'notifications' | 'addUpdate' | 'uploadDocument' | 'uploadImage' | 'appointment' | 'review' | 'eventAdded' | 'schedule' | 'details' | 'location' | 'calendar' | 'reminder' | 'medications' | 'addMed' | 'addNote' | 'addTask' | 'reports' | 'visit' | 'recap' | 'profileTab' | 'forgot' | 'careHome' | 'sosChoice' | 'sosHold' | 'alert' | 'inviteCode' | 'inviteJoin' | 'chatList' | 'chat' | 'settings' | 'editProfile' | 'tasks' | 'resetCode' | 'newPass' | 'pair' | 'member';
 
 const notBuilt = (what: string) => Alert.alert(`${what} is not built yet`);
 
@@ -82,10 +83,6 @@ export default function App() {
   const viewAs = (next: Role) => {
     setRole(next);
     setHistory([next === 'Care recipient' ? 'careHome' : 'home']);
-  };
-  const chooseRole = () => {
-    const next = roles[(roles.indexOf(role) + 1) % roles.length];
-    viewAs(next);
   };
   const back = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
 
@@ -169,7 +166,7 @@ export default function App() {
     await refresh();
   };
   // Pick up other members' changes whenever Home opens
-  useEffect(() => { if (history[history.length - 1] === 'home') refresh(); }, [history]);
+  useEffect(() => { if (['home', 'careHome'].includes(history[history.length - 1])) refresh(); }, [history]);
 
   // Re-check the clock every minute so finished appointments move to Completed
   const [now, setNow] = useState(new Date());
@@ -204,6 +201,35 @@ export default function App() {
     setHistory(['home', 'reminder']);
   }, [tapped]);
 
+  // Whether someone is signed in, and a paired phone opens straight on its own home
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_, session) => setOnline(!!session));
+    supabase.auth.getSession().then(async ({ data: s }) => {
+      if (s.session?.user.is_anonymous && (await loadAccount())) setHistory(['careHome']);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const pair = async (code: string) => {
+    try {
+      if (!(await supabase.auth.getSession()).data.session) {
+        const { error } = await supabase.auth.signInAnonymously();
+        if (error) throw error;
+      }
+      const invite = await useCode(code, false);
+      if (invite.role !== 'Care recipient') throw new Error('That is not a phone pairing code.');
+      await useCode(code, true);
+      await loadAccount();
+      setHistory(['careHome']);
+    } catch (e) { Alert.alert('Could not pair', (e as Error).message); }
+  };
+  const pairingCode = async () => {
+    try {
+      const code = await createInvite('Care recipient phone', 'Care recipient');
+      Alert.alert('Pairing code', `On their phone tap "Set up the care recipient’s phone" and enter ${code}`);
+    } catch (e) { Alert.alert('Could not make a code', (e as Error).message); }
+  };
+
   // Android back button goes to the previous screen
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -236,7 +262,7 @@ export default function App() {
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
       {screen === 'onboarding' && (
-        <OnboardingScreen onGetStarted={() => go('signup')} onLogIn={async () => {
+        <OnboardingScreen onPair={() => go('pair')} onGetStarted={() => go('signup')} onLogIn={async () => {
           // Already signed in on this phone: go straight to Home
           if (await loadAccount()) setHistory(['home']);
           else go('login');
@@ -470,10 +496,16 @@ export default function App() {
           }} />
       )}
       {screen === 'forgot' && <Forgot onBack={back} onSent={() => go('resetCode')} />}
-      {screen === 'careHome' && <CareHome onBack={back} onHelp={() => go('sosChoice')} />}
+      {screen === 'careHome' && <CareHome onBack={back} med={meds.find((m) => !m.taken)}
+        onTake={() => {
+          const id = meds.find((m) => !m.taken)?.id;
+          setMeds((l) => l.map((m) => (m.id === id ? { ...m, taken: true } : m)));
+          if (id !== undefined) save(() => supabase.from('dose_logs').insert({ medication_id: id, day: today() }));
+        }} onHelp={() => go('sosChoice')} />}
       {screen === 'sosChoice' && <SosChoice onBack={back} />}
       {screen === 'sosHold' && <SosHold onBack={back} onSent={() => go('alert')} />}
       {screen === 'alert' && <EmergencyAlert onBack={back} />}
+      {screen === 'pair' && <InviteCode onBack={back} onNext={pair} />}
       {screen === 'inviteCode' && (
         <InviteCode onBack={back} onNext={async (code) => {
           try {
@@ -494,7 +526,7 @@ export default function App() {
       )}
       {screen === 'chatList' && <ChatList onBack={back} onOpen={() => go('chat')} />}
       {screen === 'chat' && <Chat onBack={back} />}
-      {screen === 'settings' && <Settings onBack={back} />}
+      {screen === 'settings' && <Settings onBack={back} onPair={role === 'Admin' ? pairingCode : undefined} />}
       {screen === 'editProfile' && (
         <EditProfile people={people} start={editing} onBack={back} onSave={async (p) => {
           setPeople(p);
@@ -520,14 +552,8 @@ export default function App() {
       {screen === 'resetCode' && <ResetCode onBack={back} onNext={() => go('newPass')} />}
       {screen === 'newPass' && <NewPassword onBack={back} onDone={() => setHistory(['onboarding', 'login'])} />}
       </View>
-      {/* Demo switcher: tap to preview the next role */}
-      {!['onboarding', 'login', 'signup'].includes(screen) && (
-        <Text onPress={chooseRole} accessibilityRole="button"
-          style={{ textAlign: 'center', paddingVertical: 6, backgroundColor: '#FEEBCD', color: '#7C4A03', fontSize: 12 }}>
-          Demo view: {role} · tap to switch
-        </Text>
-      )}
       {tab && <NavBar active={tab} onSelect={selectTab} />}
+      {online && <SosBanner role={role} />}
     </PeopleProvider>
     </SafeAreaProvider>
     </LanguageProvider>

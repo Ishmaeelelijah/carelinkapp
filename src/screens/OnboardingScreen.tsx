@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
 
-type Props = { onGetStarted: () => void; onLogIn: () => void };
+type Props = { onGetStarted: () => void; onLogIn: () => void; onPair: () => void };
 
-export default function OnboardingScreen({ onGetStarted, onLogIn }: Props) {
+export default function OnboardingScreen({ onGetStarted, onLogIn, onPair }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -30,6 +30,9 @@ export default function OnboardingScreen({ onGetStarted, onLogIn }: Props) {
 
         <Pressable accessibilityRole="link" onPress={onLogIn} hitSlop={12}>
           <Text style={styles.login}>Already have an account? Log in</Text>
+        </Pressable>
+        <Pressable accessibilityRole="link" onPress={onPair} hitSlop={12}>
+          <Text style={styles.login}>Set up the care recipient’s phone</Text>
         </Pressable>
       </View>
     </View>
